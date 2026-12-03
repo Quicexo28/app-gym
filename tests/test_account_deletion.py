@@ -46,6 +46,7 @@ from app.db.models import (
     PredictionLog,
     ProgressShare,
     ProgressShareComment,
+    RoutineStore,
     Run,
     StepCount,
     TrainingSession,
@@ -235,10 +236,20 @@ def _seed(
         coach_aid = personal_athlete_id_for_user(coach)
         athlete_aid = personal_athlete_id_for_user(athlete_user)
 
-        # Atletas sin cuenta creados por el coach: uno solo suyo, otro compartido con C.
+        # Atletas sin cuenta creados por el coach: uno solo suyo, otro compartido con C y uno
+        # que ya quito de su cartera. Mas uno que creo C y quito: no es del coach.
         managed_aid = f"coach_{uuid.uuid4().hex}"
         shared_managed_aid = f"coach_{uuid.uuid4().hex}"
-        db.add_all([Athlete(athlete_id=managed_aid), Athlete(athlete_id=shared_managed_aid)])
+        removed_managed_aid = f"coach_{uuid.uuid4().hex}"
+        other_removed_aid = f"coach_{uuid.uuid4().hex}"
+        db.add_all(
+            [
+                Athlete(athlete_id=managed_aid, created_by_user_id=coach.id),
+                Athlete(athlete_id=shared_managed_aid, created_by_user_id=coach.id),
+                Athlete(athlete_id=removed_managed_aid, created_by_user_id=coach.id),
+                Athlete(athlete_id=other_removed_aid, created_by_user_id=other_coach.id),
+            ]
+        )
         db.flush()
         db.add_all(
             [
@@ -259,8 +270,18 @@ def _seed(
         _training(db, coach_aid, coach)
         _training(db, managed_aid, coach)
         _training(db, shared_managed_aid, other_coach)
+        _training(db, removed_managed_aid, coach)
+        _training(db, other_removed_aid, other_coach)
         db.add_all(
             [
+                # Pasos que el coach escribio a mano en el registro de B.
+                StepCount(
+                    athlete_id=athlete_aid,
+                    day=date(2026, 10, 5),
+                    source="manual",
+                    steps=6000,
+                    logged_by_user_id=coach.id,
+                ),
                 _meal(athlete_id=coach_aid, logged_by=coach, food=private_food),
                 _meal(athlete_id=coach_aid, logged_by=coach, food=shared_food),
                 _meal(athlete_id=managed_aid, logged_by=coach),
@@ -319,9 +340,10 @@ def _seed(
             "coach": coach,
             "athlete_user": athlete_user,
             "other_coach": other_coach,
-            "coach_athlete_ids": [coach_aid, managed_aid],
+            "coach_athlete_ids": [coach_aid, managed_aid, removed_managed_aid],
             "athlete_aid": athlete_aid,
             "shared_managed_aid": shared_managed_aid,
+            "other_removed_aid": other_removed_aid,
             "private_food_id": private_food.id,
             "shared_food_id": shared_food.id,
             "private_dir": private_dir,
@@ -415,6 +437,25 @@ def test_delete_account_removes_every_row_of_the_user(pg_engine, media_root, str
                 CoachAthleteAssignment.athlete_id == data["shared_managed_aid"]
             )
         ).scalars().all() == [data["other_coach"].id]
+        assert db.get(Athlete, data["shared_managed_aid"]).created_by_user_id is None
+
+        # El atleta que creo C y quito de su cartera no es del coach: sigue entero.
+        other_removed = db.get(Athlete, data["other_removed_aid"])
+        assert other_removed is not None
+        assert other_removed.created_by_user_id == data["other_coach"].id
+        assert db.execute(
+            select(func.count()).select_from(StepCount).where(
+                StepCount.athlete_id == data["other_removed_aid"]
+            )
+        ).scalar_one() == 2
+
+        # Los pasos que el coach escribio a B siguen, sin autor.
+        b_steps = db.execute(
+            select(StepCount.steps, StepCount.logged_by_user_id).where(
+                StepCount.athlete_id == data["athlete_aid"]
+            )
+        ).all()
+        assert [tuple(row) for row in b_steps] == [(6000, None)]
 
     # Fotos: las del alimento privado se borran; las del catalogo compartido se quedan.
     assert not data["private_dir"].exists()
@@ -497,3 +538,76 @@ def test_delete_account_without_stripe_config_skips_cancel(
     assert stripe_calls == []
     assert _leftovers(pg_engine, data["coach"].id, data["coach_athlete_ids"]) == {}
     assert "STRIPE_SECRET_KEY not set" in caplog.text
+
+
+def test_removing_a_managed_athlete_keeps_its_data_until_the_coach_deletes_the_account(
+    pg_engine, media_root, stripe_calls
+) -> None:
+    with Session(pg_engine, expire_on_commit=False) as db:
+        coach = _new_user(db, role=Role.COACH, plan=Plan.COACH)
+        db.commit()
+    client = _client(pg_engine)
+    headers = {**_auth_headers(coach), "X-App-Coach-View": "1"}
+
+    created = client.post("/api/v1/coach/athletes", json={"display_name": "Ana"}, headers=headers)
+    assert created.status_code == 201, created.text
+    aid = created.json()["athlete_id"]
+    steps = {"athlete_id": aid, "source": "manual", "days": [{"date": "2026-10-03", "steps": 7000}]}
+    assert client.put("/api/v1/steps", json=steps, headers=headers).status_code == 200
+
+    # Quitarlo de la cartera no borra nada.
+    assert client.delete(f"/api/v1/coach/athletes/{aid}", headers=headers).status_code == 200
+    with Session(pg_engine) as db:
+        assert db.get(Athlete, aid).created_by_user_id == coach.id
+        assert db.execute(
+            select(func.count()).select_from(StepCount).where(StepCount.athlete_id == aid)
+        ).scalar_one() == 1
+
+    # Al borrar la cuenta del coach se va con ella: no queda huerfano.
+    response = client.request("DELETE", "/api/v1/auth/me", json=CONFIRM, headers=_auth_headers(coach))
+    assert response.status_code == 200, response.text
+    assert _leftovers(pg_engine, coach.id, [personal_athlete_id_for_user(coach), aid]) == {}
+
+
+def _store(*athlete_ids: str) -> dict:
+    return {
+        "schema": "coach_ai_routines_v2",
+        "scopes": {aid: [{"id": f"rt_{aid}", "name": "Torso", "exercises": []}] for aid in athlete_ids},
+    }
+
+
+def test_deleting_an_athlete_removes_their_routines_from_coach_stores(
+    pg_engine, media_root, stripe_calls
+) -> None:
+    with Session(pg_engine, expire_on_commit=False) as db:
+        athlete = _new_user(db)
+        coach = _new_user(db, role=Role.COACH, plan=Plan.COACH)
+        other_coach = _new_user(db, role=Role.COACH, plan=Plan.COACH)
+        athlete_aid = personal_athlete_id_for_user(athlete)
+        coach_aid = personal_athlete_id_for_user(coach)
+        other_aid = f"coach_{uuid.uuid4().hex}"
+        db.add(Athlete(athlete_id=other_aid, created_by_user_id=coach.id))
+        db.flush()
+        db.add(CoachAthleteAssignment(coach_user_id=coach.id, athlete_id=athlete_aid))
+        db.add_all(
+            [
+                RoutineStore(user_id=coach.id, store=_store(athlete_aid, other_aid, coach_aid, "__global__")),
+                RoutineStore(user_id=other_coach.id, store=_store(other_aid)),
+                RoutineStore(user_id=athlete.id, store=_store(athlete_aid)),
+            ]
+        )
+        db.commit()
+    other_store_before = _store(other_aid)
+
+    response = _client(pg_engine).request(
+        "DELETE", "/api/v1/auth/me", json=CONFIRM, headers=_auth_headers(athlete)
+    )
+
+    assert response.status_code == 200, response.text
+    assert _leftovers(pg_engine, athlete.id, [athlete_aid]) == {}
+    with Session(pg_engine) as db:
+        # Solo cae el bloque del atleta borrado; lo demas del almacen del coach se queda.
+        assert sorted(db.get(RoutineStore, coach.id).store["scopes"]) == sorted(
+            [other_aid, coach_aid, "__global__"]
+        )
+        assert db.get(RoutineStore, other_coach.id).store == other_store_before

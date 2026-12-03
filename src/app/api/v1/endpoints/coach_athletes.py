@@ -71,6 +71,7 @@ def create_coach_athlete(
         athlete_id=athlete_id,
         display_name=payload.display_name.strip(),
         notes=clean_text(payload.notes),
+        created_by_user_id=user.id,
     )
     db.add(athlete)
     db.add(CoachAthleteAssignment(id=uuid.uuid4(), coach_user_id=user.id, athlete_id=athlete_id))
@@ -139,6 +140,8 @@ def remove_coach_athlete(
     user: Annotated[User, Depends(require_coach_view)],
     db: DbSession,
 ) -> dict:
+    # Solo cae el vinculo: los datos del atleta se quedan. Un atleta sin cuenta que este
+    # coach creo se borra con la cuenta del coach (Athlete.created_by_user_id).
     row = _own_assignment(db, user, athlete_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Asignacion no encontrada.")

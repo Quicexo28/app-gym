@@ -69,6 +69,14 @@ class Athlete(Base):
     athlete_id: Mapped[str] = mapped_column(String, primary_key=True)
     display_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Coach que creo un atleta sin cuenta (`coach_*`). Sobrevive a quitarlo de la cartera,
+    # para poder borrarlo cuando ese coach borre su cuenta (ver auth._managed_athlete_ids).
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=now_utc, nullable=False
     )
@@ -286,6 +294,13 @@ class StepCount(Base):
     day: Mapped[date] = mapped_column(Date, nullable=False)
     source: Mapped[str] = mapped_column(String(16), nullable=False)
     steps: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Quien escribio el valor actual. NULL en filas anteriores a la columna o si su cuenta se borro.
+    logged_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
     created_at_utc: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=now_utc, nullable=False
     )
@@ -807,6 +822,15 @@ class FoodProduct(Base):
         ),
         Index("ix_food_products_owner_name", "owner_user_id", "name"),
         Index("ix_food_products_name_search", "name"),
+        # Idempotencia del alta: el cliente repite el mismo `client_ref` al reintentar.
+        # Por autor y no por dueno: un alimento con barcode no tiene dueno (owner NULL).
+        Index(
+            "ix_food_products_creator_client_ref",
+            "created_by_user_id",
+            "client_ref",
+            unique=True,
+            postgresql_where=text("client_ref IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -864,6 +888,7 @@ class FoodProduct(Base):
         ForeignKey("users.id"),
         nullable=True,
     )
+    client_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at_utc: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=now_utc, nullable=False
     )

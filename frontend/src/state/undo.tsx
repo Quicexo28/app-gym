@@ -2,6 +2,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
+import { useAuth } from "./auth";
+
 const DEFAULT_TIMEOUT_MS = 7000;
 
 export type UndoRegistration = {
@@ -13,6 +15,7 @@ export type UndoRegistration = {
 
 type UndoQueueItem = {
   id: string;
+  account: string | null;
   message: string;
   actionLabel: string;
   timeoutMs: number;
@@ -38,13 +41,21 @@ function normalizeTimeout(timeoutMs: number | undefined): number {
   return Math.floor(timeoutMs);
 }
 
-function shiftQueue(items: UndoQueueItem[]): UndoQueueItem[] {
-  if (items.length <= 1) return [];
-  return items.slice(1);
+/** Los deshacer de una cuenta: otra cuenta del mismo equipo no los ve ni los ejecuta. */
+export function undoItemsFor<T extends { account: string | null }>(items: T[], account: string | null): T[] {
+  return items.filter((item) => item.account === account);
 }
 
 export function UndoProvider({ children }: { children: ReactNode }) {
-  const [queue, setQueue] = useState<UndoQueueItem[]>([]);
+  const account = useAuth().user?.id ?? null;
+  const [allItems, setQueue] = useState<UndoQueueItem[]>([]);
+  const queue = useMemo(() => undoItemsFor(allItems, account), [allItems, account]);
+  // Al cambiar de cuenta se quitan los de la anterior: horas después restaurarían una copia vieja.
+  const [seenAccount, setSeenAccount] = useState(account);
+  if (account !== seenAccount) {
+    setSeenAccount(account);
+    setQueue((prev) => undoItemsFor(prev, account));
+  }
   const [pending, setPending] = useState(false);
   const nextIdRef = useRef(1);
 
@@ -58,23 +69,29 @@ export function UndoProvider({ children }: { children: ReactNode }) {
     const id = String(nextIdRef.current++);
     const nextItem: UndoQueueItem = {
       id,
+      // La de quien registra: un borrado que termina tras cambiar de cuenta sigue siendo suyo.
+      account,
       message,
       actionLabel: registration.actionLabel?.trim() || "Deshacer",
       timeoutMs: normalizeTimeout(registration.timeoutMs),
       onUndo: registration.onUndo,
     };
     setQueue((prev) => [...prev, nextItem]);
+  }, [account]);
+
+  const removeItem = useCallback((id: string) => {
+    setQueue((prev) => prev.filter((entry) => entry.id !== id));
   }, []);
 
   const dismissCurrent = useCallback(() => {
-    if (pending) return;
-    setQueue((prev) => shiftQueue(prev));
-  }, [pending]);
+    if (pending || !current) return;
+    removeItem(current.id);
+  }, [current, pending, removeItem]);
 
   const clearQueue = useCallback(() => {
     if (pending) return;
-    setQueue([]);
-  }, [pending]);
+    setQueue((prev) => prev.filter((entry) => entry.account !== account));
+  }, [account, pending]);
 
   const undoCurrent = useCallback(async () => {
     const item = current;
@@ -83,31 +100,22 @@ export function UndoProvider({ children }: { children: ReactNode }) {
     setPending(true);
     try {
       await item.onUndo();
-      setQueue((prev) => {
-        if (prev.length === 0) return prev;
-        if (prev[0]?.id === item.id) return shiftQueue(prev);
-        return prev.filter((entry) => entry.id !== item.id);
-      });
+      removeItem(item.id);
     } catch (cause) {
       // The caller may retry while this item remains active in the queue.
       console.error("Undo action failed", cause);
     } finally {
       setPending(false);
     }
-  }, [current, pending]);
+  }, [current, pending, removeItem]);
 
   useEffect(() => {
     if (!current || pending) return;
 
-    const timer = window.setTimeout(() => {
-      setQueue((prev) => {
-        if (prev[0]?.id !== current.id) return prev;
-        return shiftQueue(prev);
-      });
-    }, current.timeoutMs);
+    const timer = window.setTimeout(() => removeItem(current.id), current.timeoutMs);
 
     return () => window.clearTimeout(timer);
-  }, [current, pending]);
+  }, [current, pending, removeItem]);
 
   const value = useMemo<UndoContextValue>(
     () => ({

@@ -300,7 +300,11 @@ export function getDietFoodByBarcode(barcode: string): Promise<FoodProduct> {
   return http(`/api/v1/diet/foods/barcode/${encodeURIComponent(barcode)}`);
 }
 
-export function createDietFood(payload: FoodProductCreatePayload): Promise<FoodProduct> {
+/**
+ * `client_ref`: el mismo en cada reintento del mismo alta. Si ese alimento ya se creó, el
+ * backend lo devuelve tal como quedó guardado en vez de crear otro.
+ */
+export function createDietFood(payload: FoodProductCreatePayload & { client_ref?: string }): Promise<FoodProduct> {
   return http("/api/v1/diet/foods", { method: "POST", body: JSON.stringify(payload) });
 }
 

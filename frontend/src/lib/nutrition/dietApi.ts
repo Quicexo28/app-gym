@@ -141,6 +141,14 @@ export function targetsToPayload(
   };
 }
 
+/**
+ * Guardar objetivos o nombres de comidas reemplaza la fila entera: sin los objetivos cargados
+ * se borrarían comidas y micronutrientes.
+ */
+export function canSaveTargets(targets: NutritionTarget | null, loading: boolean): boolean {
+  return targets !== null && !loading;
+}
+
 /** Nombres de comidas listos para guardar: los configurados, o el default si el atleta nunca los toco. */
 export function mealLabelsFromTargets(targets: NutritionTarget | null): string[] {
   return mealSlotsFromTargets(targets).map((slot) => slot.label);

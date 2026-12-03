@@ -16,9 +16,6 @@ const COACH = [
   "Cupo limitado de atletas, visible en «Invitaciones y cupo».",
 ];
 
-export function planIncludes(plan: string | undefined, canCoachView: boolean): { items: string[]; note: string } {
-  return {
-    items: canCoachView ? [...BASE, ...COACH] : BASE,
-    note: plan === "pro" && !canCoachView ? "Hoy Plus no añade funciones sobre el plan Gratis." : "",
-  };
+export function planIncludes(canCoachView: boolean): string[] {
+  return canCoachView ? [...BASE, ...COACH] : BASE;
 }

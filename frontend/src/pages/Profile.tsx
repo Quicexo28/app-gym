@@ -286,7 +286,7 @@ export default function Profile() {
     return (data?.email || "").split("@")[0] || "Mi perfil";
   }, [data]);
 
-  const included = planIncludes(data?.plan, canCoachView);
+  const included = planIncludes(canCoachView);
 
   if (loading) {
     return (
@@ -388,11 +388,10 @@ export default function Profile() {
           <details className="planDetails">
             <summary>Qué incluye tu plan</summary>
             <ul className="small">
-              {included.items.map((item) => (
+              {included.map((item) => (
                 <li key={item}>{item}</li>
               ))}
             </ul>
-            {included.note ? <p className="small">{included.note}</p> : null}
           </details>
         ) : null}
       </section>

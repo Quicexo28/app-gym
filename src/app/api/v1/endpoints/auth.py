@@ -28,6 +28,7 @@ from app.auth.deps import get_current_user
 from app.auth.security import create_access_token, hash_password, verify_password
 from app.auth.types import Plan, Role
 from app.auth.view_scopes import can_use_admin_view, can_use_coach_view
+from app.coach.routine_index import remove_athlete_routine_scopes
 from app.core.config import Settings
 from app.core.rate_limit import SlidingWindowRateLimiter, rate_limit_dependency
 from app.db.engine import get_db
@@ -665,18 +666,24 @@ def apple_login(
 def _managed_athlete_ids(db: DbSession, coach: User) -> list[str]:
     """Atletas sin cuenta (`coach_*`) de este coach que ningun otro coach lleva.
 
-    Solo existen dentro de su cartera, asi que se borran con su cuenta. Si un admin
-    tambien se los asigno a otro coach se quedan; solo cae el vinculo con este.
+    Son de este coach si estan en su cartera o si los creo y luego los quito de ella.
+    Solo existen para el, asi que se borran con su cuenta. Si un admin tambien se los
+    asigno a otro coach se quedan; solo cae el vinculo con este.
     """
+    mine = aliased(CoachAthleteAssignment)
     other = aliased(CoachAthleteAssignment)
     return list(
         db.execute(
-            select(CoachAthleteAssignment.athlete_id).where(
-                CoachAthleteAssignment.coach_user_id == coach.id,
-                CoachAthleteAssignment.athlete_id.startswith(MANAGED_ATHLETE_PREFIX, autoescape=True),
+            select(Athlete.athlete_id).where(
+                Athlete.athlete_id.startswith(MANAGED_ATHLETE_PREFIX, autoescape=True),
+                or_(
+                    Athlete.created_by_user_id == coach.id,
+                    exists().where(
+                        mine.athlete_id == Athlete.athlete_id, mine.coach_user_id == coach.id
+                    ),
+                ),
                 ~exists().where(
-                    other.athlete_id == CoachAthleteAssignment.athlete_id,
-                    other.coach_user_id != coach.id,
+                    other.athlete_id == Athlete.athlete_id, other.coach_user_id != coach.id
                 ),
             )
         )
@@ -774,6 +781,7 @@ def _delete_account_rows(db: DbSession, user: User, athlete_ids: list[str]) -> l
             )
         )
     )
+    # Los pasos que escribio en atletas ajenos se quedan: su autor pasa a NULL (ON DELETE SET NULL).
     db.execute(delete(StepCount).where(StepCount.athlete_id.in_(athlete_ids)))
     db.execute(delete(Run).where(Run.athlete_id.in_(athlete_ids)))
     db.execute(delete(TrainingSession).where(TrainingSession.athlete_id.in_(athlete_ids)))
@@ -806,10 +814,13 @@ def _delete_account_rows(db: DbSession, user: User, athlete_ids: list[str]) -> l
             )
         )
     )
+    # Un atleta que creo y que otro coach lleva se queda, sin autor (ON DELETE SET NULL).
     db.execute(delete(Athlete).where(Athlete.athlete_id.in_(athlete_ids)))
 
     db.execute(delete(ExerciseCatalog).where(ExerciseCatalog.owner_user_id == user.id))
     db.execute(delete(RoutineStore).where(RoutineStore.user_id == user.id))
+    # Las rutinas que un coach guardo para estos atletas viven en el almacen de ese coach.
+    remove_athlete_routine_scopes(db, athlete_ids)
     db.execute(delete(UserSettings).where(UserSettings.user_id == user.id))
     db.execute(delete(CoachProfile).where(CoachProfile.coach_user_id == user.id))
     db.execute(delete(CoachBilling).where(CoachBilling.coach_user_id == user.id))

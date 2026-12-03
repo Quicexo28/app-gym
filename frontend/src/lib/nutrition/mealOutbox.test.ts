@@ -20,6 +20,8 @@ vi.mock("../../api", () => {
   return {
     ApiError,
     ingestSessions: vi.fn(),
+    getRoutineStore: vi.fn(),
+    putRoutineStore: vi.fn(),
     createDietEntry: createDietEntryMock,
   };
 });
@@ -27,14 +29,15 @@ vi.mock("../../api", () => {
 import { ApiError } from "../../api";
 import {
   MEAL_OUTBOX_CHANGED_EVENT,
-  blockedMealCount,
   createMealRefKeeper,
-  discardBlockedMeals,
+  discardMeals,
   enqueueMealEntry,
   flushMealOutbox,
   installMealOutboxAutoFlush,
   mealOutboxCount,
+  stuckMeals,
 } from "./mealOutbox";
+import { setStorageAccount } from "../storage";
 
 const OUTBOX_KEY = "coach_ai_meal_outbox_v1";
 
@@ -77,6 +80,7 @@ beforeEach(() => {
   vi.stubGlobal("navigator", navigatorStub);
 
   createDietEntryMock.mockReset();
+  setStorageAccount(null);
 });
 
 afterEach(() => {
@@ -140,20 +144,82 @@ describe("flushMealOutbox — sin permiso (403)", () => {
     const result = await flushMealOutbox();
 
     expect(result).toEqual({ uploaded: 1, remaining: 1 });
-    expect(blockedMealCount()).toBe(1);
+    expect(stuckMeals()).toHaveLength(1);
     const [stored] = JSON.parse(localStorageStub.getItem(OUTBOX_KEY) ?? "[]") as Array<{ attempts: number }>;
     expect(stored.attempts).toBe(0);
   });
 
-  it("nunca se borra sola; solo cuando el usuario la descarta", async () => {
-    enqueueMealEntry({ athlete_id: "ajeno", meal_slot: "snack", quantity_g: 20 });
-    createDietEntryMock.mockRejectedValue(new ApiError(403, "Athlete access denied."));
+});
+
+describe("flushMealOutbox — comidas atascadas", () => {
+  const meal = { athlete_id: "athlete_1", meal_slot: "snack", quantity_g: 20 };
+
+  it.each([400, 403, 500])("tras 25 rechazos %i sigue en la cola", async (status) => {
+    enqueueMealEntry(meal);
+    createDietEntryMock.mockRejectedValue(new ApiError(status, "no"));
+
     for (let i = 0; i < 25; i += 1) await flushMealOutbox();
-    expect(mealOutboxCount()).toBe(1);
 
-    discardBlockedMeals();
+    expect(stuckMeals()).toHaveLength(1);
+    expect(stuckMeals()[0].attempts).toBe(status === 403 ? 0 : 25);
+  });
 
-    expect(mealOutboxCount()).toBe(0);
+  it("sin red no cuenta como atascada", async () => {
+    enqueueMealEntry(meal);
+    createDietEntryMock.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await flushMealOutbox();
+
+    expect(stuckMeals()).toEqual([]);
+  });
+
+  it("descartar borra solo las que el usuario vio", async () => {
+    enqueueMealEntry(meal);
+    createDietEntryMock.mockRejectedValue(new ApiError(400, "no"));
+    await flushMealOutbox();
+    const shown = stuckMeals().map((entry) => entry.id);
+    enqueueMealEntry({ ...meal, meal_slot: "cena" });
+    await flushMealOutbox();
+
+    discardMeals(shown);
+
+    expect(stuckMeals().map((entry) => entry.payload.meal_slot)).toEqual(["cena"]);
+  });
+});
+
+describe("flushMealOutbox — la cola es de una cuenta", () => {
+  const meal = { athlete_id: "athlete_1", meal_slot: "snack", quantity_g: 20 };
+  const stored = (account: string) => JSON.parse(localStorageStub.getItem(`${OUTBOX_KEY}@${account}`) ?? "[]") as unknown[];
+
+  beforeEach(() => {
+    setStorageAccount("user_a");
+    enqueueMealEntry(meal);
+    enqueueMealEntry(meal);
+  });
+
+  it("si la cuenta cambia entre envíos, no sube lo de A con la sesión de B", async () => {
+    createDietEntryMock.mockImplementationOnce(async () => {
+      setStorageAccount("user_b");
+      return {};
+    });
+
+    await flushMealOutbox();
+
+    expect(createDietEntryMock).toHaveBeenCalledTimes(1);
+    expect(stored("user_b")).toEqual([]);
+    expect(stored("user_a")).toHaveLength(2);
+  });
+
+  it("un 401 a mitad que cierra la sesión no escribe nada en ninguna cola", async () => {
+    createDietEntryMock.mockResolvedValueOnce({}).mockImplementationOnce(async () => {
+      setStorageAccount(null);
+      throw new ApiError(401, "Invalid token.");
+    });
+
+    await flushMealOutbox();
+
+    expect(stored("user_a")).toHaveLength(2);
+    expect(localStorageStub.getItem(OUTBOX_KEY)).toBeNull();
   });
 });
 

@@ -309,3 +309,63 @@ def test_assigned_coach_needs_coach_view_to_write(client, athlete, pg_engine) ->
     )
     days = _get(client, coach, DAY, DAY, athlete_id=target, headers=coach_view).json()["days"]
     assert days[0]["steps"] == 6000
+
+
+def _logged_by(engine, athlete_id: str) -> dict[str, uuid.UUID | None]:
+    with Session(engine) as db:
+        rows = db.execute(select(StepCount).where(StepCount.athlete_id == athlete_id)).scalars()
+        return {r.source: r.logged_by_user_id for r in rows}
+
+
+def test_coach_writes_only_manual_steps_on_an_athlete(client, athlete, pg_engine) -> None:  # noqa: F811
+    """El dato del telefono es de la persona: su coach no lo escribe ni lo borra."""
+    target = personal_athlete_id_for_user(athlete)
+    with Session(pg_engine, expire_on_commit=False) as db:
+        coach = _new_user(db, role=Role.COACH, plan=Plan.COACH)
+        db.add(CoachAthleteAssignment(coach_user_id=coach.id, athlete_id=target))
+        db.commit()
+    coach_view = {"X-App-Coach-View": "1"}
+    _put(client, athlete, "synced", [(DAY, 9100)])
+
+    denied = _put(client, coach, "synced", [(DAY, 1)], athlete_id=target, headers=coach_view)
+    denied_delete = client.delete(
+        f"/api/v1/steps/{target}/{DAY.isoformat()}",
+        params={"source": "synced"},
+        headers={**_auth_headers(coach), **coach_view},
+    )
+    manual = _put(client, coach, "manual", [(DAY, 6000)], athlete_id=target, headers=coach_view)
+
+    assert denied.status_code == 403
+    assert denied_delete.status_code == 403
+    assert manual.status_code == 200, manual.text
+    # El dato del telefono sigue intacto, y cada fila sabe quien la escribio.
+    assert [(s, n) for _, s, n, _ in _rows(pg_engine, target)] == [("manual", 6000), ("synced", 9100)]
+    assert _logged_by(pg_engine, target) == {"manual": coach.id, "synced": athlete.id}
+
+
+def test_coach_can_sync_phone_steps_to_own_profile(client, pg_engine) -> None:  # noqa: F811
+    with Session(pg_engine, expire_on_commit=False) as db:
+        coach = _new_user(db, role=Role.COACH, plan=Plan.COACH)
+        db.commit()
+
+    response = _put(client, coach, "synced", [(DAY, 4000)], headers={"X-App-Coach-View": "1"})
+
+    assert response.status_code == 200, response.text
+    assert _delete(client, coach, DAY, "synced").status_code == 200
+
+
+def test_rewriting_a_value_records_the_new_writer(client, athlete, pg_engine) -> None:  # noqa: F811
+    target = personal_athlete_id_for_user(athlete)
+    with Session(pg_engine, expire_on_commit=False) as db:
+        coach = _new_user(db, role=Role.COACH, plan=Plan.COACH)
+        db.add(CoachAthleteAssignment(coach_user_id=coach.id, athlete_id=target))
+        db.commit()
+    coach_view = {"X-App-Coach-View": "1"}
+
+    _put(client, athlete, "manual", [(DAY, 5000)])
+    # Mismo valor: la fila no cambia, tampoco su autor.
+    _put(client, coach, "manual", [(DAY, 5000)], athlete_id=target, headers=coach_view)
+    assert _logged_by(pg_engine, target) == {"manual": athlete.id}
+
+    _put(client, coach, "manual", [(DAY, 5200)], athlete_id=target, headers=coach_view)
+    assert _logged_by(pg_engine, target) == {"manual": coach.id}

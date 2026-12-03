@@ -17,7 +17,7 @@ import {
   type GlobalExerciseExportPayload,
 } from "../api";
 import { toExerciseCatalogEntries, type ExerciseCatalogEntry } from "../lib/exerciseCatalog";
-import { loadExerciseCatalog, saveExerciseCatalog, uid, type ExerciseCatalogItem } from "../lib/storage";
+import { loadExerciseCatalog, saveExerciseCatalog, storageAccount, uid, type ExerciseCatalogItem } from "../lib/storage";
 import { useAuth } from "./auth";
 import { useViewScopes } from "./viewScopes";
 
@@ -82,7 +82,9 @@ function toErrorMessage(error: unknown): string {
 }
 
 async function migrateLocalCatalogToCustom(items: ExerciseCatalogItem[]): Promise<void> {
+  const owner = storageAccount();
   for (const item of items) {
+    if (storageAccount() !== owner) return;
     try {
       await createCustomExercise({
         group: item.group,
@@ -99,13 +101,21 @@ async function migrateLocalCatalogToCustom(items: ExerciseCatalogItem[]): Promis
 }
 
 export function ExerciseCatalogProvider({ children }: { children: ReactNode }) {
-  const { ready: authReady, isAuthenticated, isAdmin } = useAuth();
+  const { ready: authReady, isAuthenticated, isAdmin, user } = useAuth();
+  const userId = user?.id ?? null;
   const { adminView } = useViewScopes();
   const isAdminMode = isAdmin && adminView;
   const [items, setItems] = useState<ExerciseCatalogItem[]>(() => loadExerciseCatalog());
   const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
   const [syncError, setSyncError] = useState("");
+  // Al cambiar de cuenta se carga su copia durante el render, antes de que el efecto de guardado
+  // escriba en ella los ejercicios de la anterior.
+  const [itemsUserId, setItemsUserId] = useState(userId);
+  if (userId !== itemsUserId) {
+    setItemsUserId(userId);
+    setItems(loadExerciseCatalog());
+  }
 
   useEffect(() => {
     saveExerciseCatalog(items);
@@ -121,8 +131,11 @@ export function ExerciseCatalogProvider({ children }: { children: ReactNode }) {
     }
 
     setLoading(true);
+    // Si la cuenta cambia mientras se espera, lo que llega es de la anterior y se descarta.
+    const owner = storageAccount();
     try {
       const rows = await getExerciseCatalog();
+      if (storageAccount() !== owner) return;
       if (rows.length === 0) {
         const local = loadExerciseCatalog();
         if (local.length > 0) {
@@ -131,9 +144,11 @@ export function ExerciseCatalogProvider({ children }: { children: ReactNode }) {
       }
 
       const effectiveRows = await getExerciseCatalog();
+      if (storageAccount() !== owner) return;
       setItems(effectiveRows.map(mapApiItem));
       setSyncError("");
     } catch (error: unknown) {
+      if (storageAccount() !== owner) return;
       setSyncError(toErrorMessage(error));
       setItems(loadExerciseCatalog());
     } finally {
@@ -145,7 +160,7 @@ export function ExerciseCatalogProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza el catálogo con la API o el almacenamiento local al cambiar la sesión.
     void refresh();
-  }, [refresh]);
+  }, [refresh, userId]);
 
   const addCustom = useCallback(
     async (payload: ExerciseCreateInput) => {

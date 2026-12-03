@@ -22,6 +22,7 @@ import WeekDayPicker from "../components/WeekDayPicker";
 import { addDays, dayKey, formatDayLong, parseDayKey, relativeDayLabel } from "../lib/dates";
 import { foodEmoji } from "../lib/nutrition/foodEmoji";
 import {
+  canSaveTargets,
   consumedAtForDay,
   entriesLoadedFor,
   mealEntryToCreatePayload,
@@ -155,6 +156,7 @@ export default function DietToday() {
   }, [entries]);
 
   const activeSlots = useMemo(() => mealSlotsFromTargets(targets), [targets]);
+  const targetsReady = canSaveTargets(targets, loading);
 
   // Comidas extra aún vacías, por atleta y día. Con un alimento ya se ven por sus registros.
   const addedScope = `${athleteId}_${selectedKey}`;
@@ -186,7 +188,13 @@ export default function DietToday() {
     }
   }
 
+  const TARGETS_MISSING = "No se cargaron tus objetivos: pulsa «Reintentar» antes de cambiar las comidas.";
+
   function startRename(slot: MealSlotDef) {
+    if (!targetsReady) {
+      setMealsError(TARGETS_MISSING);
+      return;
+    }
     setEditingSlot(slot.key);
     setDraftLabel(slot.label);
   }
@@ -195,7 +203,7 @@ export default function DietToday() {
     const index = activeSlots.findIndex((item) => item.key === slot.key);
     const next = draftLabel.trim();
     setEditingSlot(null);
-    if (index < 0 || !next || next === slot.label) return;
+    if (!targetsReady || index < 0 || !next || next === slot.label) return;
     const labels = mealLabelsFromTargets(targets);
     labels[index] = next;
     await persistMealLabels(labels);
@@ -205,6 +213,11 @@ export default function DietToday() {
   async function handleDeleteMeal(slot: MealSlotDef) {
     const index = activeSlots.findIndex((item) => item.key === slot.key);
     if (index < 0) return;
+    // Antes de borrar alimentos: si no se pueden guardar las comidas, no se toca nada.
+    if (!targetsReady) {
+      setMealsError(TARGETS_MISSING);
+      return;
+    }
     const previousLabels = mealLabelsFromTargets(targets);
     if (previousLabels.length <= 1) {
       setMealsError("Deja al menos una comida.");
@@ -322,7 +335,14 @@ export default function DietToday() {
         getMarks={(key) => ({ done: (weekKcal.get(key) ?? 0) > 0 })}
       />
 
-      {error ? <section className="message error">{error}</section> : null}
+      {error ? (
+        <section className="message error">
+          {error}{" "}
+          <button type="button" className="linkBtn" onClick={refresh}>
+            Reintentar
+          </button>
+        </section>
+      ) : null}
 
       {/* Sin título: la card ES el resumen del día. Al pulsarla se abre el
           detalle nutricional (diario + semanal) y ahi se ajustan objetivos. */}
