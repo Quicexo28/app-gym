@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { Share } from "@capacitor/share";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -13,11 +14,14 @@ import {
   type CoachBilling,
   type CoachInvite as CoachInviteData,
 } from "../api";
+import QrCode from "../components/QrCode";
 import { useViewScopes } from "../state/viewScopes";
 import { errorMessage } from "../lib/errors";
 
 // Nativo: la suscripcion no se gestiona desde la app (Apple 3.1.1 / Google Play Payments).
 const isNativeApp = Capacitor.isNativePlatform();
+// El webview de Android no tiene `navigator.share`: en nativo se usa el plugin.
+const canShare = isNativeApp || typeof navigator.share === "function";
 
 export default function CoachInvite() {
   const { coachView } = useViewScopes();
@@ -28,7 +32,11 @@ export default function CoachInvite() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [info, setInfo] = useState("");
+  const [info, setInfo] = useState(() => {
+    const checkout = searchParams.get("checkout");
+    if (!checkout || isNativeApp) return "";
+    return checkout === "success" ? "Pago confirmado." : "Pago cancelado.";
+  });
 
   const refresh = useCallback(async () => {
     try {
@@ -40,9 +48,16 @@ export default function CoachInvite() {
     }
   }, []);
 
+  // Al volver a la vista de coach se muestra la carga otra vez.
+  const [prevCoachView, setPrevCoachView] = useState(coachView);
+  if (prevCoachView !== coachView) {
+    setPrevCoachView(coachView);
+    if (coachView) setLoading(true);
+  }
+
   useEffect(() => {
     if (!coachView) return;
-    setLoading(true);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- falso positivo: refresh() solo hace setState después del await.
     refresh().finally(() => setLoading(false));
   }, [coachView, refresh]);
 
@@ -55,7 +70,7 @@ export default function CoachInvite() {
       setSearchParams(cleaned, { replace: true });
       return;
     }
-    setInfo(checkout === "success" ? "Pago confirmado." : "Pago cancelado.");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- falso positivo: refresh() solo hace setState después del await.
     void refresh();
     const next = new URLSearchParams(searchParams);
     next.delete("checkout");
@@ -71,7 +86,9 @@ export default function CoachInvite() {
   async function shareInvite() {
     if (!invite) return;
     try {
-      await navigator.share({ title: "Invitación a Alzo", text: inviteText(invite.invite_code) });
+      const data = { title: "Invitación a Alzo", text: inviteText(invite.invite_code) };
+      if (isNativeApp) await Share.share(data);
+      else await navigator.share(data);
     } catch {
       // Cerrar el menu de compartir llega como error: no hay nada que avisar.
     }
@@ -195,8 +212,14 @@ export default function CoachInvite() {
                 {`Cupo: ${invite.capacity.used} / ${invite.capacity.total} (${invite.capacity.included} incluidos + ${invite.capacity.extra} extra)`}
               </span>
             </div>
+            {invite.invite_enabled ? (
+              <div className="stack compactStack">
+                <QrCode value={invite.invite_code} label={`Código QR de la invitación ${invite.invite_code}`} />
+                <span className="small">Tu atleta lo escanea desde la app del teléfono: Perfil → Coach → Escanear QR.</span>
+              </div>
+            ) : null}
             <div className="quickActions">
-              {typeof navigator.share === "function" ? (
+              {canShare ? (
                 <button className="btn primary" onClick={() => void shareInvite()} disabled={busy || !invite.invite_enabled}>
                   Compartir…
                 </button>

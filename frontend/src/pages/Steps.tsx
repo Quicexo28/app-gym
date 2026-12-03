@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { useMemo, useRef, useState } from "react";
 
 import { deleteManualSteps, getSteps, saveManualSteps, type StepDay } from "../api";
@@ -18,6 +19,7 @@ import {
 import { useAsyncLoad } from "../lib/useAsyncLoad";
 import { useAthleteAccess, useAthleteId } from "../state/athlete";
 import { useUndo } from "../state/undo";
+import PhoneStepsCard from "./steps/PhoneStepsCard";
 
 const NO_DAYS: StepDay[] = [];
 
@@ -38,6 +40,12 @@ function SummaryCard({ title, summary }: { title: string; summary: StepsSummary 
 }
 
 export default function Steps() {
+  const [athleteId] = useAthleteId();
+  // Al cambiar de sujeto se remonta: ni el formulario ni los datos del anterior deben poder guardarse en el nuevo.
+  return <StepsScreen key={athleteId} />;
+}
+
+function StepsScreen() {
   const [athleteId] = useAthleteId();
   const { activeSubject } = useAthleteAccess();
   const { registerUndo } = useUndo();
@@ -203,6 +211,11 @@ export default function Steps() {
               <SummaryCard title="Promedio 30 días" summary={summary30} />
             </div>
           </section>
+
+          {/* Solo en tu propio perfil: un coach no debe subir sus pasos a un atleta. */}
+          {Capacitor.isNativePlatform() && activeSubject?.kind === "self" ? (
+            <PhoneStepsCard key={athleteId} athleteId={athleteId} keys={keys30} onSynced={reload} />
+          ) : null}
 
           <section className="surface stack compactStack" ref={formRef}>
             <div className="sectionHead">

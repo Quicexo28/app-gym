@@ -21,27 +21,25 @@ export default function RestFloatBar({
   return (
     <section className="restFloatBar" aria-live="polite">
       <div className="restFloatTop">
-        <strong>Descanso entre series</strong>
+        <div className="restFloatInfo">
+          <strong>Descanso entre series</strong>
+          <span className="small">{`${restTimer.exercise_name} - Set ${restTimer.set_index + 1}`}</span>
+        </div>
         <span className={`timerValue restFloatTimer${remainingSecSigned < 0 ? " restFloatTimerOver" : ""}`}>
           {formatTimerSigned(remainingSecSigned)}
         </span>
+        <button className="btn sessionTimerBtn" type="button" onClick={onClose}>
+          Cerrar
+        </button>
       </div>
-      <div className="small">{`${restTimer.exercise_name} - Set ${restTimer.set_index + 1}`}</div>
       <div className="restFloatTrack" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct}>
         <div className="restFloatFill" style={{ width: `${progressPct}%` }} />
       </div>
-      <div className="restFloatBottom">
-        <div className="hstack compact">
-          {notificationCapability !== "unsupported" && notificationCapability !== "granted" ? (
-            <button className="btn" type="button" onClick={onRequestNotifications}>
-              Activar notificaciones
-            </button>
-          ) : null}
-          <button className="btn" type="button" onClick={onClose}>
-            Cerrar
-          </button>
-        </div>
-      </div>
+      {notificationCapability !== "unsupported" && notificationCapability !== "granted" ? (
+        <button className="btn sessionTimerBtn" type="button" onClick={onRequestNotifications}>
+          Activar notificaciones
+        </button>
+      ) : null}
     </section>
   );
 }

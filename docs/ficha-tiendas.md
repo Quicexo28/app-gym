@@ -6,8 +6,8 @@ Si cambias un texto, vuelve a contar.
 
 Criterio: coherente con el README ("la app no decide: muestra señales y proyecciones con
 incertidumbre"). Sin promesas de resultados ni médicas. Solo funciones visibles en nativo:
-no se mencionan pagos (ocultos en la app nativa). "Pasos" existe en nativo solo como registro
-a mano; la descripción no lo menciona.
+no se mencionan pagos (ocultos en la app nativa). "Pasos" admite registro a mano y, en las
+apps, lectura opcional desde Apple Salud (iOS) o Health Connect (Android).
 
 ## Resumen
 
@@ -19,7 +19,7 @@ a mano; la descripción no lo menciona.
 | Palabras clave | iOS | 100 | ver abajo | 98 |
 | Texto promocional | iOS | 170 | ver abajo | 148 |
 | Novedades 1.0 | Ambas | 4000 (Play 500) | `Primera versión de Alzo.` | 24 |
-| Descripción completa | Ambas | 4000 | ver abajo | 2303 |
+| Descripción completa | Ambas | 4000 | ver abajo | 2368 (Play: 2371) |
 
 ## Categoría
 
@@ -45,7 +45,7 @@ Se puede cambiar sin nueva revisión.
 Registra tus series incluso por voz y sin conexión, tu dieta con código de barras y tus medidas. Alzo te muestra señales y proyecciones; tú decides.
 ```
 
-## Descripción completa (2303 caracteres)
+## Descripción completa (2368 caracteres)
 
 Sirve igual para App Store ("Descripción") y Play ("Descripción completa").
 
@@ -54,6 +54,7 @@ Alzo es un registro de entrenamiento, dieta y medidas corporales que te muestra 
 
 ENTRENAMIENTO
 • Crea rutinas y ejercicios propios y registra tus sesiones: series, repeticiones, carga y esfuerzo.
+• Registra tus pasos a mano o, si quieres, léelos de Apple Salud.
 • Programa tus semanas y ciclos de entrenamiento en la sección de programación.
 • Registra series por voz, sin conexión: el reconocimiento de voz funciona dentro de tu dispositivo y el audio nunca se envía.
 • Consulta la evolución de tus cargas por rutina y por ejercicio.
@@ -87,6 +88,9 @@ Alzo es una herramienta informativa de registro y análisis. No ofrece diagnóst
 
 ## Verificar antes de pegar
 
+- La viñeta de pasos cambia por tienda. En App Store: "léelos de Apple Salud" (Apple 2.5.1
+  pide nombrar la integración). En Play: "léelos de Health Connect". Publícala en iOS solo si
+  el build firmado incluye HealthKit y lo probaste.
 - "Programa tus semanas y ciclos": corresponde a `/training/plan` (Programación). Si
   el flujo de ciclos no está visible en la versión que subes, quita "y ciclos".
 - "Registra series por voz": solo funciona si el build se hizo con
@@ -97,5 +101,5 @@ Alzo es una herramienta informativa de registro y análisis. No ofrece diagnóst
 - El texto del modo coach describe lo que ve el coach según la política de privacidad
   (`frontend/src/pages/legal/PrivacyPolicy.tsx`); mantén ambos alineados.
 - Apple rechaza (guideline 2.3) capturas o textos que mencionen otras plataformas o
-  funciones que la app no tiene. No añadas "sincroniza con Apple Salud / Google Fit":
-  la app no se conecta a ellos.
+  funciones que la app no tiene. Alzo solo lee pasos: no escribas "sincroniza" ni menciones
+  Google Fit.

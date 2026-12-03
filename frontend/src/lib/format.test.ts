@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asPct, kg, round1, signedKg } from "./format";
+import { asPct, confidenceText, kg, rangeText, round1, signedKg } from "./format";
 import { formatDate, formatDateDayMonth, formatDateMedium } from "./locale";
 import { formatExerciseNameForList } from "./exerciseTree";
 
@@ -18,6 +18,16 @@ describe("format", () => {
     expect(signedKg(2.04)).toBe("+2 kg");
     expect(signedKg(-1.5)).toBe("-1.5 kg");
     expect(signedKg(null)).toBe("-");
+  });
+  it("confidenceText pone la confianza en palabras, también si falta", () => {
+    expect(confidenceText(0.05)).toBe("confianza baja");
+    expect(confidenceText(0.35)).toBe("confianza media");
+    expect(confidenceText(0.6)).toBe("confianza alta");
+    expect(confidenceText(undefined)).toBe("confianza sin calcular");
+  });
+  it("rangeText no presenta extremos iguales como un rango", () => {
+    expect(rangeText("+1 kg", "+3 kg")).toBe("entre +1 kg y +3 kg");
+    expect(rangeText("+3 kg", "+3 kg")).toContain("margen no medible");
   });
 });
 

@@ -29,6 +29,7 @@ import Login from "./pages/Login";
 import MeasurementLog from "./pages/MeasurementLog";
 import MetricDetail from "./pages/MetricDetail";
 import NewSession from "./pages/NewSession";
+import PasswordReset from "./pages/PasswordReset";
 import Planning from "./pages/Planning";
 import Predictions from "./pages/Predictions";
 import Preferences from "./pages/Preferences";
@@ -42,6 +43,7 @@ import Steps from "./pages/Steps";
 import Training from "./pages/Training";
 import UsersHub from "./pages/UsersHub";
 import { LEGAL_ROUTES } from "./lib/legal";
+import { PASSWORD_RESET_ROUTE } from "./lib/passwordReset";
 import { useAuth } from "./state/auth";
 import { useViewScopes } from "./state/viewScopes";
 
@@ -78,6 +80,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      {/* Publica: se abre desde el enlace del correo, sin sesion. */}
+      <Route path={PASSWORD_RESET_ROUTE} element={<PasswordReset />} />
 
       {/* Paginas legales: publicas (sin login) porque las tiendas las enlazan por URL directa. */}
       <Route path={LEGAL_ROUTES.privacy} element={<PrivacyPolicy />} />

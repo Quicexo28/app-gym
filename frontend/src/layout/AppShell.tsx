@@ -8,6 +8,8 @@ import Switch from "../components/Switch";
 import UndoBar from "../components/UndoBar";
 import {
   MEAL_OUTBOX_CHANGED_EVENT,
+  blockedMealCount,
+  discardBlockedMeals,
   flushMealOutbox,
   installMealOutboxAutoFlush,
   mealOutboxCount,
@@ -19,6 +21,7 @@ import {
   outboxCount,
 } from "../lib/sessionOutbox";
 import { hydrateRoutinesFromBackend } from "../lib/storage";
+import { useConfirm } from "../lib/useConfirm";
 import { useAthleteAccess } from "../state/athlete";
 import { useAuth } from "../state/auth";
 import { useViewScopes } from "../state/viewScopes";
@@ -41,7 +44,9 @@ export default function AppShell() {
   const { isAdmin, logout } = useAuth();
   const { adminView, coachView, canAdminView, canCoachView, setAdminView, setCoachView } = useViewScopes();
 
-  const [pendingUploads, setPendingUploads] = useState(() => outboxCount() + mealOutboxCount());
+  const [pendingUploads, setPendingUploads] = useState(() => outboxCount() + mealOutboxCount() - blockedMealCount());
+  const [blockedMeals, setBlockedMeals] = useState(blockedMealCount);
+  const { confirm, dialog } = useConfirm();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
 
@@ -52,7 +57,10 @@ export default function AppShell() {
     installMealOutboxAutoFlush();
     void flushMealOutbox();
 
-    const update = () => setPendingUploads(outboxCount() + mealOutboxCount());
+    const update = () => {
+      setPendingUploads(outboxCount() + mealOutboxCount() - blockedMealCount());
+      setBlockedMeals(blockedMealCount());
+    };
     window.addEventListener(OUTBOX_CHANGED_EVENT, update);
     window.addEventListener(MEAL_OUTBOX_CHANGED_EVENT, update);
     return () => {
@@ -60,6 +68,18 @@ export default function AppShell() {
       window.removeEventListener(MEAL_OUTBOX_CHANGED_EVENT, update);
     };
   }, []);
+
+  async function reviewBlockedMeals() {
+    const discard = await confirm({
+      title: "Comidas sin permiso",
+      message:
+        `El servidor no permitió subir ${blockedMeals} comida(s) guardada(s) en este equipo. ` +
+        "Siguen guardadas y se reintentan solas. Si las descartas se pierden.",
+      confirmLabel: "Descartar",
+      cancelLabel: "Conservar",
+    });
+    if (discard) discardBlockedMeals();
+  }
 
   const canSwitchSubject = canSwitch && coachView;
 
@@ -148,6 +168,12 @@ export default function AppShell() {
               </span>
             ) : null}
 
+            {blockedMeals > 0 ? (
+              <button type="button" className="chip notifyChip" onClick={() => void reviewBlockedMeals()}>
+                {blockedMeals} sin permiso
+              </button>
+            ) : null}
+
             {canSwitchSubject ? (
               <Select
                 ariaLabel="Sujeto"
@@ -221,6 +247,7 @@ export default function AppShell() {
 
       <ActiveSessionBar />
       <UndoBar />
+      {dialog}
     </div>
   );
 }

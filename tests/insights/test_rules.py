@@ -203,3 +203,35 @@ def test_senala_adherencia_baja_con_su_porcentaje():
 
     assert "33%" in signal.evidence
     assert "motivación" in signal.evidence
+
+
+def test_toda_senal_declara_una_confianza_baja_o_media():
+    margen = [session(day, 60.0, 12, rpe=7.5) for day in (21, 14, 7)]
+    limite = [session(day, 60.0, 12, rpe=9.5) for day in (21, 14, 7)]
+    incompleto = [session(day, 80.0, 8, rpe=8.0, completed=1) for day in (8, 5, 2)]
+
+    for sessions in (margen, limite, incompleto):
+        found = signals(sessions)
+        assert found
+        # Nunca 0 ni "alta" (>= 0.6): ninguna regla esta validada.
+        assert all(0 < signal.confidence < 0.6 for signal in found)
+
+
+def test_la_confianza_crece_con_el_historial_hasta_un_tope():
+    def confidence(count: int) -> float:
+        sessions = [session(day * 3 + 1, 60.0, 12, rpe=9.5) for day in range(count)]
+        return next(s for s in signals(sessions) if s.exercise == NAME).confidence
+
+    assert confidence(3) < confidence(6) < confidence(8) == confidence(12)
+
+
+def test_sin_datos_de_bienestar_la_confianza_baja():
+    complete = [session(day, 60.0, 12, rpe=7.5) for day in (21, 14, 7)]
+    blind = [session(day, 60.0, 12, rpe=7.5) for day in (21, 14, 7)]
+    for item in blind:
+        item.meta.pop("wellness_signals")
+
+    def margin(sessions):
+        return next(s for s in signals(sessions) if s.kind == "progression_margin")
+
+    assert margin(blind).confidence < margin(complete).confidence

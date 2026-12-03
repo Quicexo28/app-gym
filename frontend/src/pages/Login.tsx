@@ -3,8 +3,9 @@ import type { CSSProperties } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 
-import { ApiError } from "../api";
+import { ApiError, getPasswordResetStatus } from "../api";
 import { LEGAL_ROUTES, LEGAL_VERSION } from "../lib/legal";
+import { PASSWORD_RESET_ROUTE } from "../lib/passwordReset";
 import { useAuth } from "../state/auth";
 
 const isNativeApp = Capacitor.isNativePlatform();
@@ -207,6 +208,19 @@ export default function Login() {
   const socialBlockedByLegal = mode === "register" && !acceptedLegal;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Solo se ofrece si el servidor tiene correo configurado; ante cualquier fallo, se oculta.
+  const [passwordResetEnabled, setPasswordResetEnabled] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    getPasswordResetStatus()
+      .then((status) => {
+        if (!cancelled) setPasswordResetEnabled(status.enabled);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const googleClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() ?? "";
   // iOS necesita su propio client ID (tipo "iOS" en Google Cloud); sin el, el SDK no arranca.
@@ -594,6 +608,11 @@ export default function Login() {
                 <PasswordVisibilityIcon visible={showPassword} />
               </button>
             </div>
+            {mode === "login" && passwordResetEnabled ? (
+              <Link to={PASSWORD_RESET_ROUTE} className="smallLabel" style={{ marginTop: 8 }}>
+                ¿Olvidaste tu contraseña?
+              </Link>
+            ) : null}
           </div>
 
           {mode === "register" ? (

@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { loadJSON, removeKey, saveJSON } from "../lib/storage";
+import { loadJSON, removeKey, saveJSON, setStorageAccount, storageAccount } from "../lib/storage";
 
 import {
   ApiError,
@@ -69,13 +69,36 @@ function toSession(payload: AuthResponse): AuthSession {
   };
 }
 
+// Lecturas del API que guarda el service worker (`vite.config.ts`, caché "api-get"). Van por
+// dirección, no por cuenta: sin señal, la cuenta siguiente vería las de la anterior.
+function clearApiReadCache(): void {
+  if (typeof caches === "undefined") return;
+  caches.delete("api-get").catch((err: unknown) => {
+    console.warn("No se pudo borrar la caché de lecturas del API", err);
+  });
+}
+
+/** Cambia la cuenta dueña de los datos guardados en el teléfono (ver `lib/storage.ts`). */
+function switchStorageAccount(session: AuthSession | null): void {
+  const next = session?.user.id ?? null;
+  if (next === storageAccount()) return;
+  clearApiReadCache();
+  setStorageAccount(next);
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<AuthSession | null>(() => readStoredSession());
+  const [session, setSession] = useState<AuthSession | null>(() => {
+    const stored = readStoredSession();
+    // Antes de que el resto de la app lea sus datos guardados: deben ser los de esta cuenta.
+    setStorageAccount(stored?.user.id ?? null);
+    return stored;
+  });
   const [ready, setReady] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
   const hasSessionRef = useRef(false);
 
   const syncSession = useCallback((next: AuthSession | null) => {
+    switchStorageAccount(next);
     setSession(next);
     persistSession(next);
     setApiToken(next?.token ?? null);
@@ -164,11 +187,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [syncSession],
   );
 
+  const token = session?.token;
   const refreshMe = useCallback(async () => {
-    if (!session?.token) return;
+    if (!token) return;
     const user = await getMe();
-    syncSession({ token: session.token, user });
-  }, [session?.token, syncSession]);
+    syncSession({ token, user });
+  }, [token, syncSession]);
 
   const logout = useCallback(() => {
     syncSession(null);

@@ -212,6 +212,12 @@ type DayGroup = { key: string; sessions: SessionHistoryItem[] };
 
 export default function SessionsTab() {
   const [athleteId] = useAthleteId();
+  // Al cambiar de sujeto se remonta: no deben poder editarse ni borrarse sesiones del anterior.
+  return <SessionsTabScreen key={athleteId} />;
+}
+
+function SessionsTabScreen() {
+  const [athleteId] = useAthleteId();
   const { prefs } = usePreferences();
   const unit = prefs.weightUnit;
   const todayKey = dayKey(new Date());

@@ -25,7 +25,7 @@ import { useAsyncLoad } from "../lib/useAsyncLoad";
 import { useAthleteSessions } from "../lib/useAthleteSessions";
 import { formatWeight } from "../lib/units";
 import { usePreferences } from "../state/preferences";
-import { asPct, signedKg as asKg } from "../lib/format";
+import { asPct, confidenceText, rangeText, signedKg as asKg } from "../lib/format";
 
 const TREND_LABEL: Record<string, string> = {
   up: "Progresando",
@@ -226,7 +226,7 @@ export default function AthleteDetail() {
             <h3>Qué cabe esperar</h3>
             <p>
               Proyección de las adaptaciones que ha mostrado este atleta, condicionada a que
-              sostenga el cumplimiento actual.
+              sostenga el cumplimiento actual. La confianza dice cuánta evidencia hay en sus datos.
             </p>
           </div>
           {(() => {
@@ -234,7 +234,7 @@ export default function AthleteDetail() {
             if (!global) return null;
             const range =
               global.low_change_pct != null && global.high_change_pct != null
-                ? ` (entre ${asPct(global.low_change_pct)} y ${asPct(global.high_change_pct)})`
+                ? ` (${rangeText(asPct(global.low_change_pct), asPct(global.high_change_pct))})`
                 : "";
             const adherence =
               global.adherence != null
@@ -242,9 +242,9 @@ export default function AthleteDetail() {
                 : "";
             return (
               <p className="small">
-                {`Según las adaptaciones mostradas, si sigue este plan puede esperar una mejora ` +
-                  `general de ${asPct(global.expected_change_pct)} en ${global.horizon_weeks} ` +
-                  `semanas${range}${adherence}.`}
+                {`Un escenario posible: si sigue este plan, su cambio general podría rondar ` +
+                  `${asPct(global.expected_change_pct)} en ${global.horizon_weeks} ` +
+                  `semanas${range}${adherence}, con ${confidenceText(global.confidence)}.`}
               </p>
             );
           })()}
@@ -258,10 +258,13 @@ export default function AthleteDetail() {
                     <span className="small">
                       {`${asKg(projection.expected_change_kg)} en ${projection.horizon_weeks} semanas` +
                         (projection.low_change_kg != null && projection.high_change_kg != null
-                          ? ` · entre ${asKg(projection.low_change_kg)} y ${asKg(
-                              projection.high_change_kg,
+                          ? ` · ${rangeText(
+                              asKg(projection.low_change_kg),
+                              asKg(projection.high_change_kg),
                             )}`
-                          : "")}
+                          : "") +
+                        ` · ${confidenceText(projection.confidence)}` +
+                        (projection.capped ? " · ganancia recortada a un tope prudente" : "")}
                     </span>
                   </div>
                   {projection.current_kg != null ? (
@@ -287,7 +290,7 @@ export default function AthleteDetail() {
               <div key={`${signal.kind}_${signal.exercise}`} className="rowItem signalRow">
                 <div className="rowMain">
                   <strong>{`${signal.exercise} · ${signal.reading}`}</strong>
-                  <span className="small">{signal.evidence}</span>
+                  <span className="small">{`${signal.evidence} · ${confidenceText(signal.confidence)}`}</span>
                   <span className="eventRule">{signal.rule}</span>
                 </div>
                 {signal.reference_load_kg != null ? (

@@ -1,11 +1,11 @@
 import { bodyOpacity, BODY_SLUG_LABELS, normalizeBodyValue, type BodySlug, type BodyValues } from "../lib/bodyMap";
 import { round1 } from "../lib/format";
-import { groupByFamily, UNGROUPED_SLUGS } from "../lib/muscleFamilies";
+import { groupByFamily } from "../lib/muscleFamilies";
 import RadarChart from "./RadarChart";
 
 const seriesText = (value: number) => (value > 0 ? `${round1(value)} series` : "sin series");
 
-/** Series agrupadas en 5 familias. Las cifras viven en "Ver más detalles". */
+/** Series agrupadas en familias. Las cifras viven en "Ver más detalles". */
 export default function MuscleFamilies({
   values,
   selected,
@@ -48,7 +48,7 @@ export default function MuscleFamilies({
       <p className="small">Cada punta compara las series del grupo divididas entre sus músculos.</p>
       <RadarChart
         axes={families.map((family) => ({ key: family.key, label: family.label, value: family.perMuscle }))}
-        description={`Gráfico de araña de 5 grupos, en series por músculo. ${families
+        description={`Gráfico de araña de ${families.length} grupos, en series por músculo. ${families
           .map((family) => `${family.label}: ${round1(family.perMuscle)}`)
           .join(", ")}`}
       />
@@ -66,10 +66,6 @@ export default function MuscleFamilies({
             <ul>{family.slugs.map(muscleButton)}</ul>
           </section>
         ))}
-        <section>
-          <h4>Fuera de estos grupos</h4>
-          <ul>{UNGROUPED_SLUGS.map(muscleButton)}</ul>
-        </section>
         <p className="small">Un ejercicio puede sumar a varios músculos. Toca un músculo para ver sus marcas.</p>
       </details>
     </>

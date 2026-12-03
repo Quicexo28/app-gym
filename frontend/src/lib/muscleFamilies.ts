@@ -1,17 +1,15 @@
-import { BODY_SLUGS, type BodySlug, type BodyValues } from "./bodyMap";
+import type { BodySlug, BodyValues } from "./bodyMap";
 import { round1 } from "./format";
 
-/** Los 5 grupos de la vista de Cargas. El abdomen no entra en ninguno y se informa aparte. */
+/** Los grupos de la vista de Cargas: cada musculo del mapa esta en uno solo. */
 const FAMILIES: Array<{ key: string; label: string; slugs: BodySlug[] }> = [
   { key: "pecho", label: "Pecho", slugs: ["pecho"] },
   { key: "espalda", label: "Espalda", slugs: ["dorsal", "espalda", "trapecio", "lumbar"] },
   { key: "brazos", label: "Brazos", slugs: ["bicep", "tricep"] },
   { key: "hombro", label: "Hombros", slugs: ["hombro"] },
+  { key: "abdomen", label: "Abdomen", slugs: ["abdomen"] },
   { key: "piernas", label: "Piernas", slugs: ["gluteo", "abductor", "aductor", "cuadricep", "femoral", "pantorrilla"] },
 ];
-
-const GROUPED = new Set<BodySlug>(FAMILIES.flatMap((family) => family.slugs));
-export const UNGROUPED_SLUGS: BodySlug[] = BODY_SLUGS.filter((slug) => !GROUPED.has(slug));
 
 export type FamilyValue = {
   key: string;

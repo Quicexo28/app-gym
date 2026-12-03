@@ -55,7 +55,7 @@ from app.db.models import (
     StepCount,
     TrainingSession,
 )
-from app.db.models_auth import User, UserSettings
+from app.db.models_auth import PasswordResetToken, User, UserSettings
 from app.db.models_coach import CoachBilling, CoachBillingStatus, CoachProfile
 from app.nutrition.media import remove_food_photos
 
@@ -168,7 +168,9 @@ def _normalize_identifier(raw: str) -> tuple[str, str]:
 
 
 def _auth_response_for_user(user: User) -> AuthResponse:
-    token = create_access_token(sub=str(user.id), role=user.role, plan=user.plan)
+    token = create_access_token(
+        sub=str(user.id), role=user.role, plan=user.plan, token_version=user.token_version
+    )
     return AuthResponse(
         token=TokenResponse(access_token=token),
         user=UserResponse(
@@ -811,6 +813,7 @@ def _delete_account_rows(db: DbSession, user: User, athlete_ids: list[str]) -> l
     db.execute(delete(UserSettings).where(UserSettings.user_id == user.id))
     db.execute(delete(CoachProfile).where(CoachProfile.coach_user_id == user.id))
     db.execute(delete(CoachBilling).where(CoachBilling.coach_user_id == user.id))
+    db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id))
     db.execute(delete(User).where(User.id == user.id))
     return deleted_food_ids
 

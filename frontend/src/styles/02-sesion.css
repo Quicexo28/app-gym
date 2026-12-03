@@ -552,44 +552,30 @@
   border-color: var(--danger);
 }
 
-/* Permite desplazar el final de la sesión por encima del aviso de descanso. */
-body:has(.restFloatBar) .content2 {
-  padding-bottom: calc(210px + env(safe-area-inset-bottom));
-}
-
+/* Va dentro de la barra anclada arriba: ocupa su propio espacio y no tapa las series que faltan. */
 .restFloatBar {
-  position: fixed;
-  right: 16px;
-  bottom: calc(80px + env(safe-area-inset-bottom));
-  z-index: 95;
-  width: min(360px, calc(100% - 24px));
-  border: 1px solid color-mix(in srgb, var(--accent), var(--border) 45%);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--bg-elevated), var(--accent) 8%);
-  box-shadow: var(--shadow);
-  padding: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--accent), var(--border) 45%);
+  padding: 4px 0 2px;
   display: grid;
-  gap: 8px;
-  animation: restFloatEnter 320ms cubic-bezier(0.2, 0.9, 0.2, 1);
-  will-change: transform, opacity;
-}
-
-@keyframes restFloatEnter {
-  from {
-    opacity: 0;
-    transform: translateY(26px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  gap: 4px;
 }
 
 .restFloatTop {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
+}
+
+.restFloatInfo {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.restFloatInfo > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .restFloatTimer {
@@ -601,7 +587,7 @@ body:has(.restFloatBar) .content2 {
 }
 
 .restFloatTrack {
-  height: 8px;
+  height: 4px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--bg-soft), var(--bg-elevated) 20%);
   overflow: hidden;
@@ -611,14 +597,6 @@ body:has(.restFloatBar) .content2 {
   height: 100%;
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent), white 12%), var(--accent));
   transition: width 0.35s linear;
-}
-
-.restFloatBottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 .activeSessionBar {
@@ -927,14 +905,19 @@ body:has(.modalOverlay) .voiceDockToggle {
   /* `SessionTimerCard` lo baja al alto real de la barra superior. */
   top: env(safe-area-inset-top);
   z-index: 19;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  display: grid;
+  gap: 4px;
   padding: 4px 10px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: color-mix(in srgb, var(--bg-elevated), transparent 6%);
   backdrop-filter: blur(8px);
+}
+
+.sessionTimerRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .sessionTimerValue {

@@ -24,6 +24,7 @@ from app.db.models import FoodProduct, MealEntry
 from app.db.models_auth import User
 from app.nutrition import off_client
 from app.nutrition.mapping import (
+    catalog_energy_kcal,
     map_off_nutriments_to_canonical,
 )
 from app.nutrition.micronutrients import MICRONUTRIENTS
@@ -126,7 +127,9 @@ def _serialize_food(row: FoodProduct) -> FoodProductItem:
         serving_label=row.serving_label,
         package_qty_g=row.package_qty_g,
         basis=row.basis,
-        energy_kcal=row.energy_kcal,
+        energy_kcal=catalog_energy_kcal(
+            row.source, row.energy_kcal, row.protein_g, row.carbs_g, row.fat_g
+        ),
         protein_g=row.protein_g,
         carbs_g=row.carbs_g,
         sugars_g=row.sugars_g,
@@ -356,7 +359,11 @@ def search_foods(
         .scalars()
         .all()
     )
-    return [_serialize_food(row) for row in rows]
+    items = [_serialize_food(row) for row in rows]
+    # Un alimento sin dato de energia no puede cumplir un filtro de kcal.
+    if min_kcal is not None or max_kcal is not None:
+        items = [item for item in items if item.energy_kcal is not None]
+    return items
 
 
 @router.get("/foods/barcode/{barcode}", response_model=FoodProductItem)

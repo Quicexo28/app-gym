@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { adminSwitchPlan, ingestSessions, labelToBackendPlan, type PlanLabel, type Role } from "../api";
 import Select from "../components/Select";
@@ -49,11 +49,13 @@ export default function AdminTools() {
   const [dangerInfo, setDangerInfo] = useState("");
   const dangerBtnStyle = { borderColor: "var(--danger)", color: "var(--danger)" } as const;
 
-  useEffect(() => {
-    if (!user) return;
+  // El formulario arranca (y se vuelve a llenar) con los datos de la cuenta cuando cambian.
+  const [filledFrom, setFilledFrom] = useState<{ user: typeof user; planLabel: typeof planLabel } | null>(null);
+  if (user && (filledFrom?.user !== user || filledFrom.planLabel !== planLabel)) {
+    setFilledFrom({ user, planLabel });
     setSwitchEmail(user.email);
     if (planLabel) setSwitchPlan(planLabel);
-  }, [user, planLabel]);
+  }
 
   async function submitSwitchPlan() {
     if (!switchEmail.trim()) {

@@ -4,4 +4,7 @@
     <string name="title_activity_main">Alzo</string>
     <string name="package_name">com.santiagoquiceno.alzo</string>
     <string name="custom_url_scheme">com.santiagoquiceno.alzo</string>
+    <!-- Lo lee PermissionsRationaleActivity (capacitor-health). Su WebView no ejecuta JavaScript:
+         por eso es una pagina estatica y no /legal/privacidad. -->
+    <string name="privacy_policy_url">file:///android_asset/health-privacy.html</string>
 </resources>

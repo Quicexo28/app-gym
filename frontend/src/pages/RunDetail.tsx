@@ -9,7 +9,7 @@ import type {
   TrainingSignal,
 } from "../api";
 import { formatDateTime } from "../lib/locale";
-import { asPct as pct, kg, signedKg as signed } from "../lib/format";
+import { asPct as pct, confidenceText, kg, rangeText, signedKg as signed } from "../lib/format";
 
 const EVENT_LABEL: Record<TrainingEvent["kind"], string> = {
   personal_record: "Marca personal",
@@ -39,10 +39,6 @@ const SIGNAL_LABEL: Record<TrainingSignal["kind"], string> = {
   deload_suggested: "Descarga",
   low_adherence: "Adherencia",
 };
-/** Un rango con extremos iguales no es certeza: el historial no varía lo bastante para medir el margen. */
-function rangeText(low: string, high: string): string {
-  return low === high ? "margen no medible: historial demasiado regular" : `entre ${low} y ${high}`;
-}
 
 /**
  * Proyección basada en la propia tendencia del atleta. El texto es condicional
@@ -57,14 +53,15 @@ function Projections({ projections }: { projections: Projection[] }) {
     <>
       {global ? (
         <p className="small">
-          {`Según cómo vienes adaptando, si sostienes este plan puedes esperar una mejora general de ` +
+          {`Un escenario posible: si sostienes lo que vienes haciendo, tu cambio general podría rondar ` +
             `${pct(global.expected_change_pct)} en ${global.horizon_weeks} semanas` +
             (global.low_change_pct != null && global.high_change_pct != null
               ? ` (${rangeText(pct(global.low_change_pct), pct(global.high_change_pct))})`
               : "") +
             (global.adherence != null
-              ? `, manteniendo el ${Math.round(global.adherence * 100)}% de cumplimiento que llevas.`
-              : ".")}
+              ? `, manteniendo el ${Math.round(global.adherence * 100)}% de cumplimiento que llevas`
+              : "") +
+            `, con ${confidenceText(global.confidence)}.`}
         </p>
       ) : null}
       <div className="rowList">
@@ -77,7 +74,9 @@ function Projections({ projections }: { projections: Projection[] }) {
                   (projection.low_change_kg != null && projection.high_change_kg != null
                     ? ` · ${rangeText(signed(projection.low_change_kg), signed(projection.high_change_kg))}`
                     : "") +
-                  ` · ${projection.basis_sessions} sesiones de historial`}
+                  ` · ${projection.basis_sessions} sesiones de historial` +
+                  ` · ${confidenceText(projection.confidence)}` +
+                  (projection.capped ? " · ganancia recortada a un tope prudente" : "")}
               </span>
             </div>
             {projection.current_kg != null ? (
@@ -180,8 +179,9 @@ export default function RunDetail() {
               <div className="sectionHead">
                 <h3>Si sigues así</h3>
                 <p>
-                  Proyección de tu propia tendencia reciente, con el rango en el que puede caer. No
-                  es una promesa: si cambia lo que entrenas, cambia.
+                  Proyección de tu propia tendencia reciente, con el rango en el que puede caer. La
+                  confianza dice cuánta evidencia hay en tus datos. No es una promesa: si cambia lo
+                  que entrenas, cambia.
                 </p>
               </div>
               <Projections projections={insights.projections} />
@@ -203,7 +203,7 @@ export default function RunDetail() {
                   <div key={`${signal.kind}_${signal.exercise}`} className="rowItem signalRow">
                     <div className="rowMain">
                       <strong>{`${signal.exercise} · ${signal.reading}`}</strong>
-                      <span className="small">{signal.evidence}</span>
+                      <span className="small">{`${signal.evidence} · ${confidenceText(signal.confidence)}`}</span>
                       <span className="eventRule">{signal.rule}</span>
                     </div>
                     <span className="chip">{SIGNAL_LABEL[signal.kind] || signal.kind}</span>

@@ -11,6 +11,10 @@ singles pesados no tuercen la recta, cosa que sí le pasa a mínimos cuadrados.
 El intervalo sale de los cuantiles de esas mismas pendientes, así que no asume
 ninguna distribución.
 
+Toda proyección lleva además una confianza calculada de los datos, un margen
+que nunca es cero y un tope a la ganancia. Son criterios de producto escritos
+como constantes, no valores medidos en un backtest.
+
 Tres límites que el texto de la proyección debe respetar siempre:
 
 1. Es **condicional** al plan que viene cumpliendo: si cambia la adherencia,
@@ -23,6 +27,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime, timedelta
+from statistics import median
 
 from coach_ai.compliance import session_compliance
 from coach_ai.training_core.schema import Session
@@ -35,7 +40,33 @@ LOOKBACK_DAYS = 84  # 12 semanas: suficiente para una tendencia, no tanto como p
 DEFAULT_HORIZON_WEEKS = 8
 INTERVAL_LOW_Q = 0.25
 INTERVAL_HIGH_Q = 0.75
-METHOD = "theil_sen_own_history_v1"
+METHOD = "theil_sen_own_history_v2"
+
+# Tope de ganancia: 1.25 % del 1RM por semana (10 % en 8 semanas). Un ritmo mayor
+# puede darse unas semanas, pero extrapolarlo en línea recta promete de más.
+MAX_WEEKLY_GAIN_PCT = 0.0125
+# Con cargas muy bajas el porcentaje queda por debajo de un disco: se deja al menos uno.
+MIN_GAIN_CAP_KG = 2.5
+# Margen mínimo a cada lado: por debajo de un disco chico el rango es humo
+# (mismo criterio que MIN_HALF_WIDTH_KG en engine.py). El extremo alto puede
+# pasar el tope en este margen.
+MIN_MARGIN_KG = 2.5
+# Lo mismo para el rango global, en fracción: con un solo ejercicio los cuantiles coinciden.
+MIN_MARGIN_PCT = 0.025
+
+# La confianza nunca llega a 1: extrapolar semanas que no han pasado no da certeza.
+MAX_CONFIDENCE = 0.8
+# Nunca 0: la proyección se muestra, así que declara al menos una confianza baja.
+MIN_CONFIDENCE = 0.05
+# Cerca de una sesión por semana en toda la ventana ya cuenta como historial completo.
+FULL_CONFIDENCE_SESSIONS = 12
+# Dispersión (desvío mediano respecto a la recta, sobre el 1RM) que reduce la
+# confianza a la mitad. Se elige 3 % para que una oscilación mayor pese más que la recta.
+HALF_CONFIDENCE_NOISE = 0.03
+# Si la tendencia supera el tope, la recta no describe bien lo que viene.
+CAPPED_CONFIDENCE_FACTOR = 0.5
+# Un resumen global de uno o dos ejercicios dice poco del conjunto.
+FULL_CONFIDENCE_EXERCISES = 3
 
 
 def _epley(load_kg: float, reps: int) -> float:
@@ -85,6 +116,25 @@ def _theil_sen(points: list[tuple[float, float]]) -> tuple[float, float, float] 
     return (quantile(0.5), quantile(INTERVAL_LOW_Q), quantile(INTERVAL_HIGH_Q))
 
 
+def _clamp(value: float, low: float, high: float) -> float:
+    return min(max(value, low), high)
+
+
+def _confidence(
+    points: list[tuple[float, float]], slope: float, current: float, *, capped: bool
+) -> float:
+    """Evidencia detrás de la proyección: nº de puntos, periodo cubierto y dispersión."""
+    amount = min(len(points) / FULL_CONFIDENCE_SESSIONS, 1.0)
+    span = min((points[-1][0] - points[0][0]) * 7 / LOOKBACK_DAYS, 1.0)
+    intercept = median(y - slope * x for x, y in points)
+    noise = median(abs(y - intercept - slope * x) for x, y in points) / current
+    steadiness = 1.0 / (1.0 + noise / HALF_CONFIDENCE_NOISE)
+    confidence = MAX_CONFIDENCE * amount * span * steadiness
+    if capped:
+        confidence *= CAPPED_CONFIDENCE_FACTOR
+    return max(confidence, MIN_CONFIDENCE)
+
+
 def _adherence(sessions: list[Session], now: datetime, exercise: str | None = None) -> float | None:
     """Cumplimiento medio de series en las últimas 4 semanas."""
     cutoff = now - timedelta(days=28)
@@ -111,6 +161,9 @@ def build_projections(
     """Una proyección por ejercicio con historia suficiente, más la general."""
     out: list[Projection] = []
     per_exercise_pct: list[tuple[float, float, float]] = []
+    per_exercise_confidence: list[float] = []
+    currents: list[float] = []
+    any_capped = False
 
     for exercise in sorted(exercises):
         points = _series(sessions, exercise, now)
@@ -127,9 +180,13 @@ def build_projections(
         # tope, un ejercicio con peso añadido cercano a 0 (dominadas, fondos)
         # proyectaba cargas negativas.
         floor = -current
-        change = max(slope * horizon_weeks, floor)
-        low = max(low_slope * horizon_weeks, floor)
-        high = max(high_slope * horizon_weeks, floor)
+        cap = max(current * MAX_WEEKLY_GAIN_PCT * horizon_weeks, MIN_GAIN_CAP_KG)
+        capped = slope * horizon_weeks > cap
+
+        change = _clamp(slope * horizon_weeks, floor, cap)
+        low = max(min(_clamp(low_slope * horizon_weeks, floor, cap), change - MIN_MARGIN_KG), floor)
+        high = max(_clamp(high_slope * horizon_weeks, floor, cap), change + MIN_MARGIN_KG)
+        confidence = _confidence(points, slope, current, capped=capped)
         adherence = _adherence(sessions, now, exercise)
 
         out.append(
@@ -143,11 +200,15 @@ def build_projections(
                 expected_change_pct=(change / current) if current else 0.0,
                 adherence=adherence,
                 basis_sessions=len(points),
+                confidence=confidence,
                 method=METHOD,
+                capped=capped,
             )
         )
-        if current:
-            per_exercise_pct.append((change / current, low / current, high / current))
+        per_exercise_pct.append((change / current, low / current, high / current))
+        per_exercise_confidence.append(confidence)
+        currents.append(current)
+        any_capped = any_capped or capped
 
     if per_exercise_pct:
         count = len(per_exercise_pct)
@@ -160,9 +221,16 @@ def build_projections(
             position = min(int(round(q * (len(values) - 1))), len(values) - 1)
             return values[position]
 
-        mean_change = quantile(changes, 0.5)
-        mean_low = quantile(changes, 0.25)
-        mean_high = quantile(changes, 0.75)
+        # El margen mínimo es el de los propios ejercicios expresado en fracción,
+        # para que el global no parezca más preciso que sus partes.
+        margin = max(MIN_MARGIN_PCT, median(MIN_MARGIN_KG / kg for kg in currents))
+        cap = MAX_WEEKLY_GAIN_PCT * horizon_weeks
+        mean_change = min(quantile(changes, 0.5), cap)
+        # -1.0 = -100 %: como en cada ejercicio, la carga no puede bajar de cero.
+        mean_low = max(min(quantile(changes, 0.25), mean_change - margin), -1.0)
+        mean_high = max(min(quantile(changes, 0.75), cap), mean_change + margin)
+        coverage = min(count / FULL_CONFIDENCE_EXERCISES, 1.0)
+        confidence = max(median(per_exercise_confidence) * coverage, MIN_CONFIDENCE)
         out.insert(
             0,
             Projection(
@@ -177,7 +245,9 @@ def build_projections(
                 high_change_pct=mean_high,
                 adherence=_adherence(sessions, now),
                 basis_sessions=count,
+                confidence=confidence,
                 method=METHOD,
+                capped=any_capped,
             ),
         )
 

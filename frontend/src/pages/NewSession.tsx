@@ -17,6 +17,7 @@ import {
   setAthleteNote,
   shiftRestTimerAfterRemoval,
 } from "../lib/session/exerciseOps";
+import { otherAthleteDraft } from "../lib/session/activeDraft";
 import { buildSessionExercises, buildSessionPayload } from "../lib/session/buildPayload";
 import {
   deviceDatetimeLocal,
@@ -73,7 +74,7 @@ const DEFAULT_SENSATION_SCORE = 7;
 
 export default function NewSession() {
   const { confirm, dialog } = useConfirm();
-  const { athleteIds, canSwitch, ready: athleteReady } = useAthleteAccess();
+  const { athleteIds, canSwitch, ready: athleteReady, subjects } = useAthleteAccess();
   const [athleteId] = useAthleteId();
   const { prefs } = usePreferences();
   const { draft: activeSessionDraft, saveDraft, clearDraft } = useActiveSession();
@@ -200,6 +201,7 @@ export default function NewSession() {
 
     if (!athleteId) {
       resetToIdle("");
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- al cambiar de atleta se restaura o limpia la sesión junto con la voz y las animaciones (sistemas externos).
       setRoutines([]);
       return;
     }
@@ -353,11 +355,24 @@ export default function NewSession() {
     }
   }
 
-  function startSessionStep(nextRoutineId?: string) {
+  async function startSessionStep(nextRoutineId?: string) {
     const routine = nextRoutineId ? sortedRoutines.find((item) => item.id === nextRoutineId) || null : selectedRoutine;
     if (!routine) {
       setError("Selecciona una rutina para comenzar la sesión.");
       return;
+    }
+
+    // Hay un solo borrador: empezar esta sesión borra la de otro atleta que siga abierta.
+    const other = otherAthleteDraft(activeSessionDraftRef.current, athleteId);
+    if (other) {
+      const label = subjects.find((subject) => subject.id === other.athleteId)?.label || "otro atleta";
+      const accepted = await confirm({
+        title: "Hay otra sesión en curso",
+        message: `La sesión de ${label}${other.routineName ? ` (${other.routineName})` : ""} no está guardada. Si empiezas esta, aquella se pierde. Para seguirla, cambia a ese atleta.`,
+        confirmLabel: "Descartarla y empezar",
+        cancelLabel: "Volver",
+      });
+      if (!accepted) return;
     }
 
     setRoutineId(routine.id);
@@ -384,8 +399,10 @@ export default function NewSession() {
 
     // Va antes del filtro por paso: al retomar un borrador, `step` ya es capture_session, y sin
     // anularlo aquí el arranque se disparaba al cerrar la sesión y creaba otra.
+    // Con una sesión abierta de otro atleta tampoco: arrancar sola la pisaría sin preguntar.
+    // La persona elige la rutina con el botón, que sí pregunta.
     const stored = activeSessionDraftRef.current;
-    if (stored && stored.athleteId === athleteId) {
+    if ((stored && stored.athleteId === athleteId) || otherAthleteDraft(stored, athleteId)) {
       autoStartedRef.current = true;
       return;
     }
@@ -395,7 +412,8 @@ export default function NewSession() {
     if (!match) return;
 
     autoStartedRef.current = true;
-    startSessionStep(match.id);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- arranque único desde el enlace ?routine=; usa refs y el reloj, no puede ir en el render.
+    void startSessionStep(match.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [athleteId, requestedRoutineId, routines, step]);
 
@@ -634,7 +652,13 @@ export default function NewSession() {
     } catch (cause: unknown) {
       if (isNetworkError(cause)) {
         // Sin conexión: la sesión queda en cola local y se sube al reconectar.
-        enqueueSessionUpload(payload);
+        if (!enqueueSessionUpload(payload)) {
+          // No cupo en el teléfono: la sesión sigue abierta para no perderla.
+          setError(
+            "Sin conexión y sin espacio en el teléfono para guardar la sesión. Sigue abierta: no cierres la app y vuelve a completarla cuando tengas señal.",
+          );
+          return false;
+        }
         await deactivateVoiceCapture();
         setStep("pick_routine");
         clearDraft();
@@ -652,17 +676,20 @@ export default function NewSession() {
 
   if (step === "pick_routine") {
     return (
-      <PickRoutineStep
-        lastDone={lastDone}
-        routines={sortedRoutines}
-        routineId={routineId}
-        requestedDayKey={requestedDayKey}
-        error={error}
-        hasActiveAthlete={hasActiveAthlete}
-        noAthletesAssigned={canSwitch && athleteReady && athleteIds.length === 0}
-        onStartRoutine={startSessionStep}
-        onGoToTraining={() => nav("/training")}
-      />
+      <>
+        {dialog}
+        <PickRoutineStep
+          lastDone={lastDone}
+          routines={sortedRoutines}
+          routineId={routineId}
+          requestedDayKey={requestedDayKey}
+          error={error}
+          hasActiveAthlete={hasActiveAthlete}
+          noAthletesAssigned={canSwitch && athleteReady && athleteIds.length === 0}
+          onStartRoutine={(id) => void startSessionStep(id)}
+          onGoToTraining={() => nav("/training")}
+        />
+      </>
     );
   }
 
@@ -704,7 +731,18 @@ export default function NewSession() {
         started={sessionTimerStarted}
         onPause={pauseSessionTimer}
         onResume={startOrResumeSessionTimer}
-      />
+      >
+        {restTimer ? (
+          <RestFloatBar
+            restTimer={restTimer}
+            remainingSecSigned={restRemainingSecSigned}
+            progressPct={restProgressPct}
+            notificationCapability={notificationCapability}
+            onRequestNotifications={() => void requestDeviceNotifications()}
+            onClose={clearRestTimer}
+          />
+        ) : null}
+      </SessionTimerCard>
 
       <section className="surface dataSection">
         <button
@@ -884,17 +922,6 @@ export default function NewSession() {
           }}
           onCancelRoutine={exitSession}
           onBack={() => setCloseRoutineOpen(false)}
-        />
-      ) : null}
-
-      {restTimer ? (
-        <RestFloatBar
-          restTimer={restTimer}
-          remainingSecSigned={restRemainingSecSigned}
-          progressPct={restProgressPct}
-          notificationCapability={notificationCapability}
-          onRequestNotifications={() => void requestDeviceNotifications()}
-          onClose={clearRestTimer}
         />
       ) : null}
     </div>

@@ -46,6 +46,24 @@ SHORTFALL_RATIO = 0.75
 DELOAD_MIN_EXERCISES = 2  # la fatiga tiene que verse en mas de un ejercicio
 LOW_ADHERENCE = 0.80
 LOW_MOTIVATION = 5.0
+# Confianza (0..1) de cada señal: criterios de producto, no valores medidos.
+# El tope queda bajo el 0.6 que la interfaz llama "alta": ninguna regla se ha validado aun.
+MAX_SIGNAL_CONFIDENCE = 0.55
+# Nunca 0: la señal se muestra, así que declara al menos una confianza baja.
+MIN_SIGNAL_CONFIDENCE = 0.05
+# Sesiones del ejercicio con las que su historial cuenta completo (unas 8 semanas a una por semana).
+FULL_CONFIDENCE_HISTORY = 8
+# Sesiones recientes con plan prescrito para dar por completa la lectura de adherencia.
+FULL_CONFIDENCE_ADHERENCE_SESSIONS = 4
+# La regla se cumplio sin un dato que da por bueno (plan prescrito o bienestar).
+MISSING_DATA_FACTOR = 0.6
+
+
+def _confidence(sessions: int, full: int, *, missing_data: bool = False) -> float:
+    confidence = MAX_SIGNAL_CONFIDENCE * min(sessions / full, 1.0)
+    if missing_data:
+        confidence *= MISSING_DATA_FACTOR
+    return max(confidence, MIN_SIGNAL_CONFIDENCE)
 
 
 def _exercise_history(
@@ -139,6 +157,8 @@ def _athlete_level_signals(
                     f"sueño <= {WELLNESS_LOW} o estres >= {STRESS_HIGH}"
                 ),
                 reference_load_kg=None,
+                # No puede ser mas segura que la mas debil de las señales que la forman.
+                confidence=min(s.confidence for s in fatigued),
             )
         )
 
@@ -157,6 +177,13 @@ def _athlete_level_signals(
                 ),
                 rule=f"cumplimiento medio de series < {LOW_ADHERENCE * 100:.0f}%",
                 reference_load_kg=None,
+                confidence=_confidence(
+                    sum(
+                        any(e.set_completion_ratio is not None for e in c.exercises)
+                        for c in compliances
+                    ),
+                    FULL_CONFIDENCE_ADHERENCE_SESSIONS,
+                ),
             )
         )
 
@@ -285,6 +312,7 @@ def build_signals(
                         f"o el estres llega a {STRESS_HIGH}"
                     ),
                     reference_load_kg=None,
+                    confidence=_confidence(len(history), FULL_CONFIDENCE_HISTORY),
                 )
             )
             continue
@@ -304,6 +332,12 @@ def build_signals(
                         f"RPE <= {EFFORT_EASY_RPE}, con bienestar normal"
                     ),
                     reference_load_kg=last_load + step,
+                    confidence=_confidence(
+                        len(history),
+                        FULL_CONFIDENCE_HISTORY,
+                        missing_data=last_completion is None
+                        or (wellbeing is None and stress is None),
+                    ),
                 )
             )
             continue
@@ -317,6 +351,11 @@ def build_signals(
                     evidence=f"Todas las series completadas con RPE {last_effort:.1f}",
                     rule=f"todas las series completadas pero RPE >= {EFFORT_HARD_RPE}",
                     reference_load_kg=last_load,
+                    confidence=_confidence(
+                        len(history),
+                        FULL_CONFIDENCE_HISTORY,
+                        missing_data=last_completion is None,
+                    ),
                 )
             )
             continue
@@ -333,6 +372,7 @@ def build_signals(
                     ),
                     rule=f"menos del {SHORTFALL_RATIO * 100:.0f}% de las series prescritas",
                     reference_load_kg=max(0.0, last_load - step),
+                    confidence=_confidence(len(history), FULL_CONFIDENCE_HISTORY),
                 )
             )
 

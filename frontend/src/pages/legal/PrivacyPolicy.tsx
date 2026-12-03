@@ -60,7 +60,9 @@ export default function PrivacyPolicy() {
             <strong>Medidas corporales.</strong> Peso, estatura, perímetros, porcentaje de grasa y notas.
           </li>
           <li>
-            <strong>Pasos.</strong> La cantidad de pasos de cada día que registras a mano.
+            <strong>Pasos.</strong> La cantidad de pasos de cada día que registras a mano y, solo si activas la lectura en
+            la app del teléfono, el total de pasos por día de los últimos 30 días que entrega Salud de Apple (iPhone) o
+            Health Connect (Android).
           </li>
           <li>
             <strong>Dieta.</strong> Lo que registras que comes (alimento, cantidad, hora, calorías, macronutrientes y
@@ -98,8 +100,8 @@ export default function PrivacyPolicy() {
         </ul>
         <p>
           <strong>Lo que no hacemos:</strong> no mostramos anuncios, no usamos identificadores de publicidad, no
-          rastreamos tu actividad en otras apps o sitios, no pedimos tu ubicación ni tus contactos, y hoy Alzo no se
-          conecta a Apple Salud ni a Google Fit.
+          rastreamos tu actividad en otras apps o sitios, y no pedimos tu ubicación ni tus contactos. De Salud de Apple
+          y Health Connect solo leemos los pasos; no escribimos nada en ellos.
         </p>
       </LegalSection>
 
@@ -118,6 +120,11 @@ export default function PrivacyPolicy() {
             política.
           </li>
           <li>Puedes retirar esa autorización en cualquier momento borrando esos datos o tu cuenta.</li>
+          <li>
+            Los pasos leídos de Salud de Apple o Health Connect se usan solo para mostrártelos a ti y a tu coach. No se
+            usan para publicidad, no se venden y no se entregan a terceros. El uso de la información recibida de Health
+            Connect cumple la política de permisos de Health Connect, incluidos sus requisitos de uso limitado.
+          </li>
         </ul>
       </LegalSection>
 
@@ -165,7 +172,7 @@ export default function PrivacyPolicy() {
         <ul>
           <li>
             <strong>Tu coach, solo si te unes a uno.</strong> Al unirte con su código de invitación, ese coach puede
-            ver tus entrenamientos, rutinas, medidas, dieta, progreso y proyecciones, ver si estás entrenando en ese
+            ver tus entrenamientos, rutinas, medidas, pasos, dieta, progreso y proyecciones, ver si estás entrenando en ese
             momento, registrar datos en tu perfil (por ejemplo, medidas o comidas), dejarte notas y asignarte planes.
             Puedes salir cuando quieras en Perfil → Cuenta → Coach →
             «Salir de este coach»; desde ese momento deja de tener acceso.
@@ -264,14 +271,19 @@ export default function PrivacyPolicy() {
       <LegalSection title="Permisos del dispositivo">
         <ul>
           <li>
-            <strong>Cámara:</strong> para escanear códigos de barras y fotografiar etiquetas, empaques y tus fotos de
-            progreso.
+            <strong>Cámara:</strong> para escanear códigos de barras y el QR de invitación de un coach, y fotografiar
+            etiquetas, empaques y tus fotos de progreso.
           </li>
           <li>
             <strong>Micrófono:</strong> para registrar series por voz, solo mientras activas la captura por voz.
           </li>
           <li>
             <strong>Fotos:</strong> para elegir una imagen que ya tengas en tu galería.
+          </li>
+          <li>
+            <strong>Pasos (Salud de Apple o Health Connect):</strong> solo lectura, y solo si activas «Leer pasos del
+            teléfono» en la pantalla Pasos. Se actualizan al abrir esa pantalla. Puedes dejar de leerlos ahí mismo; los
+            ya guardados se conservan hasta que borres tu cuenta.
           </li>
         </ul>
         <p>Puedes negar o retirar cualquier permiso en los ajustes de tu dispositivo; la función que lo usa dejará de estar disponible.</p>

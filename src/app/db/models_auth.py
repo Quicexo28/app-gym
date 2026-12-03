@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Enum, Float, ForeignKey, String, Text
+from sqlalchemy import Boolean, Date, DateTime, Enum, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -35,6 +35,8 @@ class User(Base):
     )
 
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Va en cada access token ("tv"); subirlo cierra todas las sesiones abiertas.
+    token_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
     # Consentimiento al crear la cuenta (Ley 1581): version de Terminos/Politica aceptada y
     # cuando (hora del servidor). NULL = cuenta creada sin registro de consentimiento.
@@ -49,6 +51,21 @@ class User(Base):
     )
 
     settings: Mapped[UserSettings] = relationship(back_populates="user", uselist=False)
+
+
+class PasswordResetToken(Base):
+    """Enlace de "recuperar contrasena". Se guarda solo el SHA-256 del token; usarlo borra la fila."""
+
+    __tablename__ = "password_reset_tokens"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id"), index=True, nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at_utc: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
 
 
 class UserSettings(Base):

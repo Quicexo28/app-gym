@@ -126,6 +126,28 @@ def map_off_nutriments_to_canonical(
     return macros, micronutrients
 
 
+def catalog_energy_kcal(
+    source: str,
+    energy_kcal: float | None,
+    protein_g: float | None,
+    carbs_g: float | None,
+    fat_g: float | None,
+) -> float | None:
+    """Energia publicable de un alimento del catalogo; None = sin dato.
+
+    El OCR de la TCAC dejo energias 10 o 100 veces menores (o en 0) que lo que
+    suman sus macros: el separador de miles de kJ se leyo como decimal ("3.700"
+    -> 3.7) y las kcal se ajustaron para cuadrar. El valor real no esta en el
+    repo, asi que no se muestra ninguno.
+    """
+    if source != "tcac" or energy_kcal is None:
+        return energy_kcal
+    from_macros = 4 * (protein_g or 0) + 4 * (carbs_g or 0) + 9 * (fat_g or 0)
+    if from_macros >= 20 and energy_kcal < from_macros / 4:
+        return None
+    return energy_kcal
+
+
 def scale_per_100g(value: float | None, quantity_g: float) -> float | None:
     """Escala un valor normalizado a 100 g/ml a la cantidad realmente consumida."""
     if value is None:

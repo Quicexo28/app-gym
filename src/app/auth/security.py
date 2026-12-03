@@ -45,13 +45,15 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(*, sub: str, role: Role, plan: Plan) -> str:
+def create_access_token(*, sub: str, role: Role, plan: Plan, token_version: int = 0) -> str:
     now = datetime.now(UTC)
     exp = now + timedelta(minutes=ACCESS_TOKEN_MIN)
     payload: dict[str, Any] = {
         "sub": sub,
         "role": role.value,
         "plan": plan.value,
+        # users.token_version al emitirlo; si cambia (nueva contrasena) el token deja de valer.
+        "tv": token_version,
         "iat": int(now.timestamp()),
         "exp": int(exp.timestamp()),
     }

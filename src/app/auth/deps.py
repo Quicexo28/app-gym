@@ -58,6 +58,9 @@ async def get_current_user(
     user = db.get(User, user_id)
     if user is None or not user.is_active:
         raise _unauthorized("User not found or inactive.")
+    # Tokens previos a este campo no traen "tv": valen como version 0.
+    if payload.get("tv", 0) != user.token_version:
+        raise _unauthorized("Invalid token.")
 
     scopes = resolve_view_scopes(
         user,

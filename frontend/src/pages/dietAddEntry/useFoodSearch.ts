@@ -48,13 +48,14 @@ export function useFoodSearch(athleteId: string | null | undefined, selectedFood
   // Un termino vacio busca sin demora; con texto espera a que `debouncedTerm` lo alcance.
   const termSettled = term === "" || term === debouncedTerm;
 
+  // Con un alimento elegido, o sin término ni categoría, no hay resultados.
+  const idle = Boolean(selectedFood) || (!term && !activeCategory);
+  if (idle && results.length > 0) setResults([]);
+
   useEffect(() => {
-    if (selectedFood || (!term && !activeCategory)) {
-      setResults([]);
-      return;
-    }
-    if (!termSettled) return;
+    if (idle || !termSettled) return;
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- marca "buscando" justo cuando sale la petición, una vez pasado el debounce.
     setSearching(true);
     searchDietFoods({
       q: term,
@@ -74,7 +75,7 @@ export function useFoodSearch(athleteId: string | null | undefined, selectedFood
     return () => {
       cancelled = true;
     };
-  }, [term, termSettled, selectedFood, activeCategory]);
+  }, [idle, term, termSettled, selectedFood, activeCategory]);
 
   const categoryGroups = useMemo(
     () => visibleFoodCategoryGroups(catalogCategories),

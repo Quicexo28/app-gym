@@ -34,6 +34,7 @@ from app.db.models import FoodProduct, MealEntry, MealPreset
 from app.db.models_auth import User
 from app.db.repo import ensure_athlete_row
 from app.nutrition.mapping import (
+    catalog_energy_kcal,
     scale_micronutrients_per_100g,
     scale_per_100g,
 )
@@ -267,7 +268,16 @@ def _snapshot_from_food_product(product: FoodProduct, quantity_g: float) -> dict
     """Escala los macros/micros per-100g del catalogo a la cantidad consumida."""
     return {
         "food_name": product.name,
-        "energy_kcal": scale_per_100g(product.energy_kcal, quantity_g),
+        "energy_kcal": scale_per_100g(
+            catalog_energy_kcal(
+                product.source,
+                product.energy_kcal,
+                product.protein_g,
+                product.carbs_g,
+                product.fat_g,
+            ),
+            quantity_g,
+        ),
         "protein_g": scale_per_100g(product.protein_g, quantity_g),
         "carbs_g": scale_per_100g(product.carbs_g, quantity_g),
         "sugars_g": scale_per_100g(product.sugars_g, quantity_g),

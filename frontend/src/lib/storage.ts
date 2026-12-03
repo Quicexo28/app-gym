@@ -1,8 +1,83 @@
 import { getRoutineStore, putRoutineStore } from "../api";
 
+// --- Datos por cuenta ---
+// Estas claves guardan datos de una cuenta, a veces aún sin subir. Se guardan aparte por
+// usuario: «Salir» no las borra (si la cuenta vuelve, siguen ahí) y la cuenta siguiente no
+// las ve. Sin cuenta activa se usa la clave tal cual. Si un módulo renombra su clave, hay
+// que cambiarla aquí o deja de separarse por cuenta.
+const ACCOUNT_KEYS = new Set([
+  "coach_ai_routines_v1", // rutinas (este archivo)
+  "coach_ai_routines_dirty_v1", // rutinas sin subir (este archivo)
+  "coach_ai_active_session_v1", // state/activeSession.tsx
+  "coach_ai_session_outbox_v1", // lib/sessionOutbox.ts
+  "coach_ai_meal_outbox_v1", // lib/nutrition/mealOutbox.ts
+  "coach_ai_active_subject_id_v1", // state/athlete.tsx
+  "coach_ai_athlete_list_v1", // lib/athleteList.ts
+]);
+// Marca de que las claves de antes (sin cuenta) ya pasaron a su dueño. Se hace una sola vez:
+// si no, cada entrada se quedaría con lo que se escribiera sin sesión.
+const KEY_ACCOUNT_MIGRATED = "coach_ai_storage_by_account_v1";
+
+let storageOwner: string | null = null;
+
+function storageKey(key: string): string {
+  return storageOwner && ACCOUNT_KEYS.has(key) ? `${key}@${storageOwner}` : key;
+}
+
+/** Cuenta dueña de los datos guardados ahora (null sin sesión). */
+export function storageAccount(): string | null {
+  return storageOwner;
+}
+
+/**
+ * Cambia la cuenta dueña de los datos guardados. Lo llama `state/auth.tsx` al arrancar, entrar
+ * y salir, antes de que el resto de la app lea nada. La primera vez que hay cuenta, las claves
+ * de antes (sin cuenta) pasan a ella: eran de quien tenía la sesión abierta.
+ */
+export function setStorageAccount(userId: string | null): void {
+  const next = userId?.trim() || null;
+  if (next === storageOwner) return;
+  storageOwner = next;
+  stopRoutineSync();
+  if (next) migrateLegacyAccountKeys();
+}
+
+function migrateLegacyAccountKeys(): void {
+  try {
+    if (localStorage.getItem(KEY_ACCOUNT_MIGRATED) === "1") return;
+    let complete = true;
+    for (const key of ACCOUNT_KEYS) {
+      if (!moveKey(key, storageKey(key))) complete = false;
+    }
+    // Si algo no se pudo mover, se reintenta en la próxima entrada en vez de dejarlo perdido.
+    if (complete) localStorage.setItem(KEY_ACCOUNT_MIGRATED, "1");
+  } catch (err) {
+    console.error("No se pudieron pasar los datos guardados a la cuenta", err);
+  }
+}
+
+/**
+ * Mueve un valor a otra clave. Se borra antes de escribir porque con el almacenamiento lleno
+ * una copia no cabría; si la escritura falla, el valor vuelve a su clave original.
+ */
+function moveKey(from: string, to: string): boolean {
+  const value = localStorage.getItem(from);
+  if (value === null) return true;
+  if (localStorage.getItem(to) !== null) return false;
+  localStorage.removeItem(from);
+  try {
+    localStorage.setItem(to, value);
+    return true;
+  } catch (err) {
+    localStorage.setItem(from, value);
+    console.error(`No se pudo pasar "${from}" a la cuenta`, err);
+    return false;
+  }
+}
+
 export function loadJSON<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = localStorage.getItem(storageKey(key));
     if (!raw) return fallback;
     return JSON.parse(raw) as T;
   } catch {
@@ -12,7 +87,7 @@ export function loadJSON<T>(key: string, fallback: T): T {
 
 export function saveJSON(key: string, value: unknown): boolean {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    localStorage.setItem(storageKey(key), JSON.stringify(value));
     return true;
   } catch (err) {
     // QuotaExceededError u otro fallo de persistencia: no tumbar la app.
@@ -23,7 +98,7 @@ export function saveJSON(key: string, value: unknown): boolean {
 
 export function loadString(key: string): string | null {
   try {
-    return localStorage.getItem(key);
+    return localStorage.getItem(storageKey(key));
   } catch {
     return null;
   }
@@ -31,7 +106,7 @@ export function loadString(key: string): string | null {
 
 export function saveString(key: string, value: string): boolean {
   try {
-    localStorage.setItem(key, value);
+    localStorage.setItem(storageKey(key), value);
     return true;
   } catch (err) {
     console.error(`No se pudo guardar "${key}" en localStorage`, err);
@@ -41,7 +116,7 @@ export function saveString(key: string, value: string): boolean {
 
 export function removeKey(key: string): void {
   try {
-    localStorage.removeItem(key);
+    localStorage.removeItem(storageKey(key));
   } catch {
     // Almacenamiento no disponible: nada que borrar.
   }
@@ -561,9 +636,16 @@ const KEY_ROUTINES_DIRTY = "coach_ai_routines_dirty_v1";
 let routineSyncEnabled = false;
 let routinePushTimer: ReturnType<typeof setTimeout> | null = null;
 
+/** Al cambiar de cuenta: un envío pendiente subiría con la sesión de la cuenta siguiente. */
+function stopRoutineSync(): void {
+  if (routinePushTimer !== null) clearTimeout(routinePushTimer);
+  routinePushTimer = null;
+  routineSyncEnabled = false;
+}
+
 function markRoutinesDirty(): void {
   try {
-    localStorage.setItem(KEY_ROUTINES_DIRTY, "1");
+    localStorage.setItem(storageKey(KEY_ROUTINES_DIRTY), "1");
   } catch {
     // sin persistencia del flag: el peor caso vuelve a last-write-wins
   }
@@ -571,7 +653,7 @@ function markRoutinesDirty(): void {
 
 function clearRoutinesDirty(): void {
   try {
-    localStorage.removeItem(KEY_ROUTINES_DIRTY);
+    localStorage.removeItem(storageKey(KEY_ROUTINES_DIRTY));
   } catch {
     // ignorar
   }
@@ -579,7 +661,7 @@ function clearRoutinesDirty(): void {
 
 function routinesAreDirty(): boolean {
   try {
-    return localStorage.getItem(KEY_ROUTINES_DIRTY) === "1";
+    return localStorage.getItem(storageKey(KEY_ROUTINES_DIRTY)) === "1";
   } catch {
     return false;
   }
@@ -592,8 +674,10 @@ function currentScopesForBackend(): Record<string, unknown[]> {
 }
 
 async function pushRoutinesNow(): Promise<void> {
+  const owner = storageOwner;
   await putRoutineStore(currentScopesForBackend());
-  clearRoutinesDirty();
+  // Si cambió la cuenta mientras subía, la marca de pendiente ya es de otra cuenta.
+  if (storageOwner === owner) clearRoutinesDirty();
 }
 
 function scheduleRoutinesPush(): void {
@@ -618,16 +702,20 @@ function storeHasRoutines(scopes: Record<string, unknown>): boolean {
  * pisar datos remotos nuevos con una copia local vieja tras un fallo de red.
  */
 export async function hydrateRoutinesFromBackend(): Promise<void> {
+  // Si la cuenta cambia mientras se espera al servidor, lo que llega es de la cuenta anterior:
+  // no se guarda ni se activa el envío automático.
+  const owner = storageOwner;
   try {
     const localScopes = currentScopesForBackend();
 
     if (routinesAreDirty() && storeHasRoutines(localScopes)) {
       await pushRoutinesNow();
-      routineSyncEnabled = true;
+      if (storageOwner === owner) routineSyncEnabled = true;
       return;
     }
 
     const remote = await getRoutineStore();
+    if (storageOwner !== owner) return;
     const remoteScopes =
       remote && typeof remote.scopes === "object" && remote.scopes !== null ? remote.scopes : {};
 
@@ -639,7 +727,7 @@ export async function hydrateRoutinesFromBackend(): Promise<void> {
     } else if (storeHasRoutines(localScopes)) {
       await pushRoutinesNow();
     }
-    routineSyncEnabled = true;
+    if (storageOwner === owner) routineSyncEnabled = true;
   } catch (err) {
     console.warn("No se pudo hidratar rutinas desde el backend; modo local", err);
   }

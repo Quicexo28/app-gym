@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -38,6 +40,15 @@ class Settings(BaseSettings):
     stripe_price_extra_seat: str | None = None
     coach_included_seats: int = 15
     public_web_url: str = "http://localhost:5173"
+
+    # SMTP de cualquier proveedor para "recuperar contrasena". Sin host o sin remitente la
+    # funcion queda apagada. starttls = puerto 587; ssl = TLS directo, puerto 465.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_security: Literal["starttls", "ssl"] = "starttls"
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None
 
     # Raiz en disco para archivos subidos por usuarios (hoy: fotos de empaques
     # de alimentos). Montada como volumen `coach_ai_media` en docker-compose.

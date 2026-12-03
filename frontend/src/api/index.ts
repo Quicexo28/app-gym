@@ -1,6 +1,6 @@
 export { backendPlanToLabel, labelToBackendPlan, ApiError, setApiToken, setApiViewScopes, setUnauthorizedHandler } from "./core";
 export type { JsonObject, Role, BackendPlan, PlanLabel, ViewScopes } from "./core";
-export { apiPing, authRegister, authLogin, authGoogle, authApple, authGuest, getMe, deleteMyAccount, adminSwitchPlan } from "./auth";
+export { apiPing, authRegister, authLogin, authGoogle, authApple, authGuest, getMe, deleteMyAccount, adminSwitchPlan, getPasswordResetStatus, requestPasswordReset, confirmPasswordReset } from "./auth";
 export type { AuthUser, TokenResponse, AuthResponse, AppleLoginExtras } from "./auth";
 export { getRoutineStore, putRoutineStore, getExerciseCatalog, createCustomExercise, createGlobalExercise, updateCustomExercise, updateGlobalExercise, deleteCustomExercise, deleteGlobalExercise, importGlobalExercises, exportGlobalExercises } from "./exercises";
 export type { ExerciseScope, ExerciseExtraMuscle, ExerciseCatalogApiItem, GlobalExerciseExportPayload, RoutineStorePayload } from "./exercises";
@@ -8,7 +8,7 @@ export { ingestSessions, getSessions, createRun, listRuns, getRunSummary, sendSe
 export type { SessionSet, SessionExercise, SessionRecord, HistorySet, HistoryExercise, SessionHistoryItem, SessionUpdatePayload, IngestResult, RunSummaryInfo, RunCreateResponse, RunListItem, RunScenario, ExerciseState, TrainingEvent, NextSetPrediction, TrainingSignal, Projection, AthleteInsights, PredictionTrackRecord, RunSummaryResponse } from "./sessions";
 export { getAccessibleAthletes, getBodyMetricDefinitions, getBodyMeasurementsHistory, createBodyMeasurement } from "./body";
 export type { AccessibleSubject, AccessibleAthletesResponse, BodyMetricKey, BodyMetricDefinition, BodyMeasurementItem, BodyMeasurementHistoryResponse, BodyMeasurementCreatePayload } from "./body";
-export { getSteps, saveManualSteps, deleteManualSteps } from "./steps";
+export { getSteps, saveManualSteps, saveSyncedSteps, deleteManualSteps } from "./steps";
 export type { StepSource, StepDay, StepsRangeResponse } from "./steps";
 export { getMyProfile, updateMyProfile, listProgressShares, createProgressShare, createProgressComment, deleteProgressShare } from "./profile";
 export type { ProfileGender, ProfileData, ProfileTrainingStats, ProfileContact, ProfileNetwork, ProfileResponse, ProgressSnapshotMetric, ProgressAuthor, ProgressShareCommentItem, ProgressShareItem, ProgressShareListResponse } from "./profile";

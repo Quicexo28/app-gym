@@ -18,8 +18,12 @@ import DatePicker from "../components/DatePicker";
 import Select from "../components/Select";
 import { useAthleteAccess } from "../state/athlete";
 import { useAuth } from "../state/auth";
+import { useViewScopes } from "../state/viewScopes";
+import { findInviteCode } from "../lib/inviteCode";
 import { formatDate } from "../lib/locale";
 import { errorMessage } from "../lib/errors";
+import { currentBarcodeCapability, scanBarcode } from "../lib/nutrition/barcode";
+import { planIncludes } from "../lib/planIncludes";
 
 const GENDER_OPTIONS: { value: ProfileGender; label: string }[] = [
   { value: "male", label: "Hombre" },
@@ -55,6 +59,7 @@ function planName(plan: string | undefined): string {
 
 export default function Profile() {
   const { user } = useAuth();
+  const { canCoachView } = useViewScopes();
   const { athleteId, activeSubject } = useAthleteAccess();
   const nav = useNavigate();
 
@@ -80,6 +85,8 @@ export default function Profile() {
   const threadAthleteId = athleteId || data?.network.athlete_id || "";
   const hasCoach = Boolean(data && data.network.coaches.length > 0);
   const isCoachOfThread = Boolean(data && threadAthleteId !== data.network.athlete_id);
+  // Si falla o tarda la recarga al cambiar de sujeto, `shares` aún puede tener el hilo del anterior.
+  const threadShares = shares.filter((item) => item.athlete_id === threadAthleteId);
 
   const applyProfile = useCallback((res: ProfileResponse) => {
     setData(res);
@@ -101,8 +108,7 @@ export default function Profile() {
   }, [applyProfile]);
 
   useEffect(() => {
-    setLoading(true);
-    setError("");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- falso positivo: reloadProfile() solo hace setState después del await.
     reloadProfile().finally(() => setLoading(false));
   }, [reloadProfile]);
 
@@ -125,6 +131,25 @@ export default function Profile() {
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Solo rellena el campo: unirse da acceso a tus datos y lo confirma la persona. */
+  async function scanCoachCode() {
+    setError("");
+    setInfo("");
+    const result = await scanBarcode("native");
+    if (result.status === "cancelled") return;
+    if (result.status !== "found") {
+      setError(result.message);
+      return;
+    }
+    const code = findInviteCode(result.barcode);
+    if (!code) {
+      setError("Ese QR no es una invitación de Alzo.");
+      return;
+    }
+    setCoachCode(code);
+    setInfo("Código leído. Pulsa «Unirme» para confirmar.");
   }
 
   async function leaveCoachAction() {
@@ -159,6 +184,7 @@ export default function Profile() {
   }, [threadAthleteId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga desde la API al cambiar de hilo; vacía la lista o activa el indicador de carga.
     void refreshShares();
   }, [refreshShares]);
 
@@ -260,6 +286,8 @@ export default function Profile() {
     return (data?.email || "").split("@")[0] || "Mi perfil";
   }, [data]);
 
+  const included = planIncludes(data?.plan, canCoachView);
+
   if (loading) {
     return (
       <section className="surface">
@@ -355,6 +383,18 @@ export default function Profile() {
             <span className="chip">Plan: {planName(data?.plan)}</span>
           </div>
         )}
+
+        {data ? (
+          <details className="planDetails">
+            <summary>Qué incluye tu plan</summary>
+            <ul className="small">
+              {included.items.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+            {included.note ? <p className="small">{included.note}</p> : null}
+          </details>
+        ) : null}
       </section>
 
       <section className="surface stack compactStack">
@@ -393,6 +433,11 @@ export default function Profile() {
             <button className="btn primary" onClick={joinCoach} disabled={busy}>
               {busy ? "Uniendo..." : "Unirme"}
             </button>
+            {currentBarcodeCapability() === "native" ? (
+              <button type="button" className="btn" onClick={() => void scanCoachCode()} disabled={busy}>
+                Escanear QR
+              </button>
+            ) : null}
           </div>
         )}
 
@@ -427,11 +472,11 @@ export default function Profile() {
             <h4>Hilo de progreso</h4>
             {sharesLoading ? (
               <div className="emptyState">Cargando hilo...</div>
-            ) : shares.length === 0 ? (
+            ) : threadShares.length === 0 ? (
               <div className="emptyState">Aún no hay reportes compartidos.</div>
             ) : (
               <div className="stack compactStack">
-            {shares.map((item) => (
+            {threadShares.map((item) => (
                 <article key={item.id} className="listItem shareCard">
                   <div className="listMain">
                     <strong>{`${item.author.label} | ${formatDate(item.created_at_utc, "-")}`}</strong>

@@ -19,16 +19,21 @@ Textos de la ficha: [ficha-tiendas.md](ficha-tiendas.md). Versión iOS:
   - `npm run android:apk` — APK debug para probar en dispositivo.
   - `npm run android:aab` — AAB release firmado, listo para subir a Play.
 - Manifest (`android/app/src/main/AndroidManifest.xml`): permisos `INTERNET`, `CAMERA`,
-  `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`; `AD_ID` y `ACCESS_ADSERVICES_*` se eliminan
+  `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` y `android.permission.health.READ_STEPS` (los
+  demás permisos de salud que declara `capacitor-health` se quitan); `AD_ID` y `ACCESS_ADSERVICES_*` se eliminan
   con `tools:node="remove"`. El SDK de Facebook no se empaqueta
   (`plugins.SocialLogin.providers.facebook: false` en `capacitor.config.ts`).
-- `targetSdk 36`, `minSdk 24`, `versionCode 1` / `versionName "1.0"`
+- `targetSdk 36`, `minSdk 26` (lo exige Health Connect; Android 7.x queda fuera),
+  `versionCode 1` / `versionName "1.0"`
   (`android/variables.gradle`, `android/app/build.gradle`).
 - Botón atrás de Android con `@capacitor/app` (`frontend/src/lib/nativeBackButton.ts`).
 - Páginas legales públicas y borrado de cuenta (ver "Cumplimiento de políticas").
 - En nativo están ocultos los pagos de Stripe del plan coach (`CoachInvite.tsx`); no hay
-  service worker en el build mobile. "Pasos" sí se ve en nativo, solo con registro a mano
-  (no lee Health Connect).
+  service worker en el build mobile.
+- "Pasos": registro a mano y lectura opcional de Health Connect (`capacitor-health`). La
+  lectura necesita Android 9 o superior; en Android 9 a 13 hay que instalar la app Health
+  Connect. Al tocar el enlace de privacidad del permiso se abre
+  `android/app/src/main/assets/health-privacy.html`.
 
 ## ⚠️ Respaldo del keystore (crítico)
 
@@ -120,8 +125,16 @@ Para Alzo:
   (registro de entrenamiento) y *Nutrición y control de peso* (dieta, peso, % de grasa).
 - **No** declares la categoría *Medicina*: la app no es un dispositivo médico ni
   diagnostica (los términos lo dicen en `frontend/src/pages/legal/Terms.tsx`).
-- **No** usa Health Connect (no hay permisos `android.permission.health.*` en el
-  manifest), así que no hay tipos de datos de Health Connect que justificar.
+- **Sí** usa Health Connect, con un solo permiso: lectura de pasos
+  (`android.permission.health.READ_STEPS`). Declara ese tipo de dato en el formulario.
+  Justificación: "Muestra al usuario sus pasos diarios dentro de su registro de
+  entrenamiento y, si se une a un coach, se los muestra al coach. Solo lectura, activada
+  por el usuario". Google revisa el acceso antes de publicar
+  ([declarar acceso a Health Connect](https://developer.android.com/health-and-fitness/guides/health-connect/publish/declare-access)).
+- La política de privacidad pública debe ser la misma que describe el permiso: publica la
+  versión actualizada de `/legal/privacidad` antes de enviar el formulario. Google pide que la
+  pantalla del permiso muestre esa misma política; hoy muestra un resumen incluido en la app
+  (`health-privacy.html`). Si la revisión lo rechaza, hay que copiar ahí el texto completo.
 - La segunda página del formulario puede pedir información adicional según las
   funciones marcadas; guarda borrador si dudas. Lo exacto de esas preguntas no se pudo
   verificar sin acceso a la consola.
@@ -156,7 +169,7 @@ cuenta).
 | Información personal | ID de usuario | Sí | No | Obligatorio | id de cuenta, `sub` de Google/Apple |
 | Información personal | Otra info (fecha de nacimiento, género, estatura, biografía) | Sí | No | Opcional | perfil |
 | Salud y forma física | Información de salud (peso, % grasa, medidas, bienestar) | Sí | No | Opcional | |
-| Salud y forma física | Información de forma física (entrenamientos, cargas, pasos registrados a mano) | Sí | No | Opcional | núcleo de la app |
+| Salud y forma física | Información de forma física (entrenamientos, cargas, pasos registrados a mano o leídos de Health Connect) | Sí | No | Opcional | núcleo de la app |
 | Salud y forma física | Dieta (calorías, macros) | Sí | No | Opcional | tipo "Información de salud" en Play |
 | Fotos y vídeos | Fotos | Sí | No | Opcional | solo fotos de empaques/etiquetas subidas; las de progreso no salen del dispositivo |
 | Actividad en la app | Otro contenido generado por el usuario (notas, comentarios, texto transcrito de voz) | Sí | No | Opcional | |
@@ -208,9 +221,10 @@ Play puede pedirla si el manifest incluye permisos sensibles. Texto base:
 
 | Permiso | Justificación |
 |---------|---------------|
-| `CAMERA` | Escanear códigos de barras y fotografiar etiquetas nutricionales y fotos de progreso. Opcional: la app funciona sin ella (`uses-feature` camera `required=false`). |
+| `CAMERA` | Escanear códigos de barras y el QR de invitación de un coach, y fotografiar etiquetas nutricionales y fotos de progreso. Opcional: la app funciona sin ella (`uses-feature` camera `required=false`). |
 | `RECORD_AUDIO` | Registrar series de entrenamiento por voz. El audio se transcribe en el dispositivo con un modelo incluido en la app y no se guarda ni envía. Solo mientras el usuario activa la captura por voz. |
 | `MODIFY_AUDIO_SETTINGS` | Ajuste de audio asociado a la captura por voz. |
+| `health.READ_STEPS` | Leer el total diario de pasos de Health Connect. Opcional: se pide solo al pulsar "Leer pasos del teléfono"; el registro a mano funciona sin él. |
 | `INTERNET` | Comunicación con el servidor (cuenta, sincronización). |
 
 No se piden permisos de ubicación, contactos, almacenamiento amplio ni notificaciones.

@@ -1,6 +1,6 @@
 import { APP_LOCALE } from "../../lib/locale";
 import { formatExerciseNameForCard } from "../../lib/session/format";
-import { voiceStatusLabel } from "../../lib/session/voice";
+import { ENABLE_OFFLINE_VOICE_CAPTURE, voiceStatusLabel } from "../../lib/session/voice";
 import type { ActiveSessionVoiceCommandAudit } from "../../state/activeSession";
 import type { OfflineRecognizerState } from "../../lib/voice/types";
 
@@ -45,6 +45,9 @@ export default function VoiceDock({
   onTranscribeClipboard,
   onClear,
 }: VoiceDockProps) {
+  // Voz apagada en esta compilacion: ni boton ni panel. El "Desactivar" del panel es otra cosa y se revierte ahi.
+  if (!ENABLE_OFFLINE_VOICE_CAPTURE) return null;
+
   if (!open) {
     return (
       <button

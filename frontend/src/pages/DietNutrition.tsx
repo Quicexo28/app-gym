@@ -79,6 +79,12 @@ function useDietWeek(athleteId: string, selectedKey: string) {
 
 export default function DietNutrition() {
   const [athleteId] = useAthleteId();
+  // Al cambiar de sujeto se remonta: el editor de objetivos abierto no debe guardarse en el nuevo.
+  return <DietNutritionScreen key={athleteId} />;
+}
+
+function DietNutritionScreen() {
+  const [athleteId] = useAthleteId();
   const nav = useNavigate();
   const location = useLocation();
 
@@ -99,6 +105,9 @@ export default function DietNutrition() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [msg, setMsg] = useState("");
+
+  // Guardar reemplaza la fila entera: sin los objetivos cargados se borrarian comidas y micronutrientes.
+  const targetsReady = targets !== null && !loading;
 
   function openEditor() {
     setForm(formToValues(targets));
@@ -128,7 +137,7 @@ export default function DietNutrition() {
       : null;
 
   async function saveTargets() {
-    if (!athleteId) return;
+    if (!athleteId || !targetsReady) return;
     setSaving(true);
     setSaveError("");
     setMsg("");
@@ -223,14 +232,21 @@ export default function DietNutrition() {
         </p>
       </header>
 
-      {error ? <section className="message error">{error}</section> : null}
+      {error ? (
+        <section className="message error">
+          {error}{" "}
+          <button type="button" className="linkBtn" onClick={refresh}>
+            Reintentar
+          </button>
+        </section>
+      ) : null}
       {msg ? <section className="message">{msg}</section> : null}
 
       {/* Objetivos: antes era una pestana aparte, ahora se ajusta aquí mismo. */}
       <section className="surface">
         <div className="sectionHead homeHead">
           <h3>Objetivos</h3>
-          <button type="button" className="linkBtn" onClick={() => (editing ? setEditing(false) : openEditor())} disabled={!athleteId}>
+          <button type="button" className="linkBtn" onClick={() => (editing ? setEditing(false) : openEditor())} disabled={!editing && !targetsReady}>
             {editing ? "Cancelar" : "Ajustar"}
           </button>
         </div>
@@ -295,7 +311,7 @@ export default function DietNutrition() {
             {saveError ? <div className="message error">{saveError}</div> : null}
 
             <div className="quickActions">
-              <button className="btn primary" onClick={() => void saveTargets()} disabled={saving}>
+              <button className="btn primary" onClick={() => void saveTargets()} disabled={saving || !targetsReady}>
                 {saving ? "Guardando..." : "Guardar objetivos"}
               </button>
             </div>

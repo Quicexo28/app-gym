@@ -39,7 +39,8 @@ jobs:
           npm ci --prefix frontend
       - name: Typecheck (tsc)
         run: npx tsc -b frontend/tsconfig.json
-      # ESLint queda fuera hasta limpiar los 38 errores que ya existían en main.
+      - name: Lint (eslint)
+        run: npm run lint
 
   # Check obligatorio de la protección de main: pasa solo si backend y frontend pasan.
   gate:

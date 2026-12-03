@@ -14,7 +14,9 @@ dependencies {
     implementation project(':capacitor-app')
     implementation project(':capacitor-camera')
     implementation project(':capacitor-local-notifications')
+    implementation project(':capacitor-share')
     implementation project(':capgo-capacitor-social-login')
+    implementation project(':capacitor-health')
 
 }
 

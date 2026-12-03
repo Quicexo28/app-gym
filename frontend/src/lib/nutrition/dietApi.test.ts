@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   defaultMealLabel,
   energyFromMacros,
+  entriesLoadedFor,
   mealSlotsForDay,
   mealSlotsFromTargets,
   nextFreeMealSlot,
@@ -11,7 +12,7 @@ import {
   targetsToPayload,
   type MacroValues,
 } from "./dietApi";
-import type { NutritionTarget } from "../../api";
+import type { MealEntry, NutritionTarget } from "../../api";
 
 function makeTargets(overrides: Partial<NutritionTarget> = {}): NutritionTarget {
   return {
@@ -156,5 +157,20 @@ describe("resizeMealLabels", () => {
     expect(resizeMealLabels(["A", "B", "C"], 2)).toEqual(["A", "B"]);
     expect(resizeMealLabels(["A"], 0)).toEqual(["A"]);
     expect(resizeMealLabels([], 20)).toHaveLength(8);
+  });
+});
+
+describe("entriesLoadedFor", () => {
+  const items = [{ id: "entry_1" } as MealEntry];
+  const loaded = { athleteId: "athlete_1", day: "2026-03-01", items };
+
+  it("entrega los registros del atleta y día pedidos", () => {
+    expect(entriesLoadedFor(loaded, "athlete_1", "2026-03-01")).toBe(items);
+  });
+
+  it("no entrega nada de otro atleta, otro día o sin carga", () => {
+    expect(entriesLoadedFor(loaded, "athlete_2", "2026-03-01")).toEqual([]);
+    expect(entriesLoadedFor(loaded, "athlete_1", "2026-03-02")).toEqual([]);
+    expect(entriesLoadedFor(undefined, "athlete_1", "2026-03-01")).toEqual([]);
   });
 });

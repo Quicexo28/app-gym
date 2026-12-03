@@ -555,11 +555,6 @@
     font-size: 10px;
   }
 
-  .restFloatBar {
-    right: 10px;
-    width: calc(100% - 20px);
-  }
-
   .activeSessionBar {
     right: 10px;
     width: calc(100% - 20px);
@@ -597,7 +592,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .restFloatBar,
   .activeSessionBar {
     animation: none;
   }

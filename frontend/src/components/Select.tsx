@@ -35,16 +35,14 @@ export default function Select({ value, onChange, options, disabled, ariaLabel, 
   useDismissOnOutside(open, rootRef, () => setOpen(false), { closeOnEscape: false });
 
   useEffect(() => {
-    if (open) {
-      setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  useEffect(() => {
     if (!open) return;
     listRef.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
   }, [open, activeIndex]);
+
+  const openList = () => {
+    setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
+    setOpen(true);
+  };
 
   const firstEnabledIndex = () => options.findIndex((option) => !option.disabled);
   const lastEnabledIndex = () => {
@@ -79,7 +77,7 @@ export default function Select({ value, onChange, options, disabled, ariaLabel, 
     if (!open) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        setOpen(true);
+        openList();
       }
       return;
     }
@@ -136,7 +134,7 @@ export default function Select({ value, onChange, options, disabled, ariaLabel, 
         aria-activedescendant={open && activeOption ? optionId(activeIndex) : undefined}
         aria-label={ariaLabel}
         disabled={disabled}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onButtonKeyDown}
       >
         <span className="selectValue">

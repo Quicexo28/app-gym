@@ -15,7 +15,7 @@ import {
   type ProgressPhotoMeta,
   type ProgressPhotoPose,
 } from "../lib/progressPhotos";
-import { formatWeight } from "../lib/units";
+import { formatWeight, parseWeightKg } from "../lib/units";
 import { useAuth } from "../state/auth";
 import { usePreferences } from "../state/preferences";
 import { APP_LOCALE } from "../lib/locale";
@@ -112,6 +112,7 @@ export default function ProgressPhotos() {
 
   useEffect(() => {
     void requestPersistentStorage();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga desde el almacenamiento del dispositivo; activa el indicador de carga al empezar.
     void refresh();
   }, [refresh]);
 
@@ -126,14 +127,13 @@ export default function ProgressPhotos() {
     setError("");
     setMsg("");
     try {
-      const parsedWeight = Number(weight.trim());
       await addProgressPhoto({
         ownerId,
         file,
         takenAt: toIsoFromDateInput(takenAt),
         pose,
         note: note.trim() || undefined,
-        weightKg: weight.trim() && Number.isFinite(parsedWeight) ? parsedWeight : undefined,
+        weightKg: parseWeightKg(weight, prefs.weightUnit),
       });
       setNote("");
       setWeight("");
@@ -150,6 +150,13 @@ export default function ProgressPhotos() {
 
   async function removePhoto(id: string) {
     if (!ownerId) return;
+    const confirmed = await confirm({
+      title: "Borrar foto",
+      message: "No hay copia en el servidor, la acción no se puede deshacer.",
+      confirmLabel: "Borrar",
+    });
+    if (!confirmed) return;
+
     setBusy(true);
     try {
       await deleteProgressPhoto(id, ownerId);
@@ -220,7 +227,6 @@ export default function ProgressPhotos() {
 
   return (
     <>
-      {dialog}
       {error ? <section className="message error">{error}</section> : null}
       {msg ? <section className="message">{msg}</section> : null}
 
@@ -390,6 +396,8 @@ export default function ProgressPhotos() {
           </div>
         </Modal>
       ) : null}
+      {/* Al final: la confirmacion tiene que quedar por encima del visor. */}
+      {dialog}
     </>
   );
 }
