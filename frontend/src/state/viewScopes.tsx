@@ -22,6 +22,11 @@ const KEY = "coach_ai_view_scopes_v1";
 const LEGACY_KEY = "coach_ai_view_mode_v1";
 const OFF: ViewScopes = { admin: false, coach: false };
 
+// Las pantallas piden datos antes de que el efecto de abajo sincronice las vistas: sin esto, recargar
+// una pagina de coach daba 403. El backend recorta estas cabeceras segun los permisos de la cuenta.
+const bootScopes = loadJSON<Partial<ViewScopes> | null>(KEY, null);
+if (bootScopes) setApiViewScopes({ admin: bootScopes.admin === true, coach: bootScopes.coach === true });
+
 const ViewScopesContext = createContext<ViewScopesContextValue | null>(null);
 
 function readStoredScopes(): ViewScopes {

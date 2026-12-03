@@ -60,6 +60,9 @@ export default function PrivacyPolicy() {
             <strong>Medidas corporales.</strong> Peso, estatura, perímetros, porcentaje de grasa y notas.
           </li>
           <li>
+            <strong>Pasos.</strong> La cantidad de pasos de cada día que registras a mano.
+          </li>
+          <li>
             <strong>Dieta.</strong> Lo que registras que comes (alimento, cantidad, hora, calorías, macronutrientes y
             micronutrientes), tus objetivos nutricionales, tus comidas guardadas y tus alimentos personales.
           </li>
@@ -102,7 +105,7 @@ export default function PrivacyPolicy() {
 
       <LegalSection title="Datos de salud (datos sensibles)">
         <p>
-          Tus medidas corporales, peso, dieta, bienestar y entrenamiento son datos relacionados con tu salud. La ley
+          Tus medidas corporales, peso, pasos, dieta, bienestar y entrenamiento son datos relacionados con tu salud. La ley
           colombiana los considera <strong>datos sensibles</strong>, y por eso:
         </p>
         <ul>

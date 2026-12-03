@@ -54,7 +54,7 @@ export const QUANTITY_UNITS: QuantityUnitDef[] = [
   { key: "taza", label: "taza", kind: "volume", grams: 240 },
   { key: "cucharada", label: "cda", kind: "volume", grams: 15 },
   { key: "cucharadita", label: "cdta", kind: "volume", grams: 5 },
-  { key: "porcion", label: "porcion", kind: "serving", grams: null },
+  { key: "porcion", label: "porción", kind: "serving", grams: null },
 ];
 
 const UNITS_BY_KEY = new Map<string, QuantityUnitDef>(QUANTITY_UNITS.map((unit) => [unit.key, unit]));
@@ -159,7 +159,7 @@ export function formatQuantity(entry: {
   if (definition && entry.quantity_value != null) {
     const amount = formatAmount(entry.quantity_value);
     if (definition.kind === "serving") {
-      return `${amount} ${entry.quantity_value === 1 ? "porcion" : "porciones"}`;
+      return `${amount} ${entry.quantity_value === 1 ? "porción" : "porciones"}`;
     }
     return `${amount} ${definition.label}`;
   }

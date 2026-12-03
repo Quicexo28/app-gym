@@ -593,7 +593,7 @@ export default function Exercises() {
       <section className="surface">
         <div className="sectionHead">
           <h3>{`Explorador · ${items.length} ejercicios`}</h3>
-          <p>Busca en el arbol o filtra por zona, músculo y tipo de movimiento.</p>
+          <p>Busca en el árbol o filtra por zona, músculo y tipo de movimiento.</p>
         </div>
 
         <div className="hstack compact" style={{ marginTop: 10 }}>

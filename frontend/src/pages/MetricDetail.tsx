@@ -7,6 +7,7 @@ import {
   buildDefinitionByKey,
   displayMetricValue,
   FIELD_GROUPS,
+  formatDeltaArrow,
   formatPercentDelta,
   metricUnitLabel,
   useBodyMeasurements,
@@ -16,11 +17,6 @@ import { usePreferences } from "../state/preferences";
 import { formatDateMedium } from "../lib/locale";
 
 const VALID_KEYS = new Set<string>(FIELD_GROUPS.flatMap((group) => group.keys));
-
-function deltaClass(deltaLabel: string | null): string {
-  if (!deltaLabel || deltaLabel === "Sin cambio") return "metricCardDelta flat";
-  return deltaLabel.startsWith("-") ? "metricCardDelta down" : "metricCardDelta up";
-}
 
 export default function MetricDetail() {
   const navigate = useNavigate();
@@ -106,7 +102,7 @@ export default function MetricDetail() {
         <section className="surface">
           <div className="sectionHead">
             <h3>Gráfica de progreso</h3>
-            <p>Evolucion cronologica de esta medida.</p>
+            <p>Evolución cronológica de esta medida.</p>
           </div>
           <div style={{ marginTop: 12 }}>
             <ChartPlaceholder variant="line" height={140} caption="Aún no hay registros de esta medida." />
@@ -126,8 +122,8 @@ export default function MetricDetail() {
                 <strong>{`${latestPoint ? latestPoint.value.toFixed(1) : "-"} ${unit}`}</strong>
               </article>
               <article className="statCard">
-                <div className="smallLabel">% ganancia vs anterior</div>
-                <strong className={deltaClass(gainLabel)}>{gainLabel || "Sin comparación"}</strong>
+                <div className="smallLabel">% de cambio vs anterior</div>
+                <strong>{formatDeltaArrow(gainLabel) || "Sin comparación"}</strong>
               </article>
             </div>
           </section>
@@ -135,7 +131,7 @@ export default function MetricDetail() {
           <section className="surface">
             <div className="sectionHead">
               <h3>Gráfica de progreso</h3>
-              <p>Evolucion cronologica de esta medida.</p>
+              <p>Evolución cronológica de esta medida.</p>
             </div>
             <div style={{ marginTop: 12 }}>
               <ProgressChart
@@ -174,8 +170,8 @@ export default function MetricDetail() {
                   <span className="chip">{formatDateMedium(comparePair[1].date)}</span>
                   <span className="chip">{`${comparePair[1].value.toFixed(1)} ${unit}`}</span>
                 </div>
-                <strong className={deltaClass(compareGain)} style={{ display: "block", marginTop: 8 }}>
-                  {compareGain || "Sin cambio"}
+                <strong style={{ display: "block", marginTop: 8 }}>
+                  {formatDeltaArrow(compareGain) || "Sin cambio"}
                 </strong>
                 <div className="quickActions" style={{ marginTop: 10 }}>
                   <button className="btn" onClick={() => setCompareIds([])}>

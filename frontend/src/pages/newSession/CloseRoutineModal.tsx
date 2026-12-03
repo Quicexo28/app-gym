@@ -15,7 +15,7 @@ export default function CloseRoutineModal({ error, busy, canSave, onComplete, on
       <div className="modalCard closeRoutineModal">
         <div className="sectionHead">
           <h3>Cerrar rutina</h3>
-          <p>Elige como quieres cerrar la sesión activa.</p>
+          <p>Elige cómo quieres cerrar la sesión activa.</p>
         </div>
 
         {error ? <div className="message error">{error}</div> : null}

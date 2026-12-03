@@ -25,7 +25,7 @@ function athleteSummaryLine(subject: HubSubject): string {
 
 export default function UsersHub() {
   const { confirm, dialog } = useConfirm();
-  const { coachView } = useViewScopes();
+  const { ready, coachView } = useViewScopes();
   const { setAthleteId } = useAthleteAccess();
   const nav = useNavigate();
 
@@ -105,6 +105,7 @@ export default function UsersHub() {
     nav(`/users/${encodeURIComponent(subject.id)}`);
   }
 
+  if (!ready) return null;
   if (!coachView) return <Navigate to="/home" replace />;
 
   return (
@@ -184,7 +185,7 @@ export default function UsersHub() {
                     </button>
                     {subject.is_active_now ? <span className="chip activeNowChip">Entrenando</span> : null}
                     {subject.unread_reports_count > 0 ? (
-                      <span className="chip notifyChip">{subject.unread_reports_count}</span>
+                      <span className="chip notifyChip">{`${subject.unread_reports_count} sin ver`}</span>
                     ) : null}
                     <KebabMenu
                       ariaLabel={`Opciones de ${subject.display_name || subject.label}`}

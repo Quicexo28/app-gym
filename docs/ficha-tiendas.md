@@ -6,7 +6,8 @@ Si cambias un texto, vuelve a contar.
 
 Criterio: coherente con el README ("la app no decide: muestra señales y proyecciones con
 incertidumbre"). Sin promesas de resultados ni médicas. Solo funciones visibles en nativo:
-no se mencionan pagos ni "Pasos" (ocultos en la app nativa).
+no se mencionan pagos (ocultos en la app nativa). "Pasos" existe en nativo solo como registro
+a mano; la descripción no lo menciona.
 
 ## Resumen
 

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 import BodyMap from "../components/BodyMap";
 import MuscleDetailPanel from "../components/MuscleDetailPanel";
-import RadarChart from "../components/RadarChart";
+import MuscleFamilies from "../components/MuscleFamilies";
 import { aggregateSetsByBodyGroup, type BodySlug } from "../lib/bodyMap";
 import { formatSetsRange, loadRoutines, ROUTINES_HYDRATED_EVENT, type RoutineTemplate } from "../lib/storage";
 import { useAthleteAccess, useAthleteId } from "../state/athlete";
@@ -92,7 +92,7 @@ export default function CargasRoutines() {
         <section className="surface zonasCard">
           <div className="sectionHead">
             <h3>Zonas entrenadas</h3>
-            <p>Series registradas por grupo muscular. Más opacidad = más series en el periodo.</p>
+            <p>Músculos trabajados en el periodo. Más color = más series.</p>
           </div>
           <div className="chipRow" role="group" aria-label="Periodo" style={{ margin: "10px 0" }}>
             {BODY_PERIODS.map((p) => (
@@ -107,7 +107,7 @@ export default function CargasRoutines() {
               </button>
             ))}
           </div>
-          <BodyMap values={bodyAgg.sets} selected={selectedMuscle} onSelect={setSelectedMuscle} />
+          <BodyMap values={bodyAgg.sets} selected={selectedMuscle} onSelect={setSelectedMuscle} showList={false} />
           {selectedMuscle ? (
             <MuscleDetailPanel
               slug={selectedMuscle}
@@ -116,8 +116,11 @@ export default function CargasRoutines() {
               onClose={() => setSelectedMuscle(null)}
             />
           ) : null}
-          <h4 className="radarTitle">Equilibrio entre grupos</h4>
-          <RadarChart values={bodyAgg.sets} selected={selectedMuscle} onSelect={(s) => setSelectedMuscle((p) => (p === s ? null : s))} />
+          <MuscleFamilies
+            values={bodyAgg.sets}
+            selected={selectedMuscle}
+            onSelect={(s) => setSelectedMuscle((p) => (p === s ? null : s))}
+          />
           {bodyAgg.unclassifiedSets > 0 ? (
             <p className="small">{`${bodyAgg.unclassifiedSets} series de ejercicios sin grupo en el catálogo no se muestran.`}</p>
           ) : null}

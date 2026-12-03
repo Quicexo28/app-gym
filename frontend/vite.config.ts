@@ -83,6 +83,7 @@ export default defineConfig(({ mode }) => ({
     }),
   ],
   server: {
+    allowedHosts: [".ts.net"],
     proxy: {
       // todo lo que empiece con /api se redirige al backend FastAPI
       "/api": {

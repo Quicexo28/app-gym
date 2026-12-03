@@ -63,12 +63,23 @@ export default function CoachInvite() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Nativo: el origin es https://localhost o capacitor://localhost; un link asi no sirve fuera de la app.
+  function inviteText(code: string): string {
+    return isNativeApp ? code : `${window.location.origin}/coach/invite?code=${encodeURIComponent(code)}`;
+  }
+
+  async function shareInvite() {
+    if (!invite) return;
+    try {
+      await navigator.share({ title: "Invitación a Alzo", text: inviteText(invite.invite_code) });
+    } catch {
+      // Cerrar el menu de compartir llega como error: no hay nada que avisar.
+    }
+  }
+
   async function copyInviteLink() {
     if (!invite) return;
-    // Nativo: el origin es https://localhost o capacitor://localhost; un link asi no sirve fuera de la app.
-    const link = isNativeApp
-      ? invite.invite_code
-      : `${window.location.origin}/coach/invite?code=${encodeURIComponent(invite.invite_code)}`;
+    const link = inviteText(invite.invite_code);
     try {
       await navigator.clipboard.writeText(link);
       setInfo(isNativeApp ? "Código copiado." : "Link copiado.");
@@ -150,7 +161,7 @@ export default function CoachInvite() {
       <div className="container stack">
         <header className="titleBlock">
           <h1>Invitaciones y cupo</h1>
-          <p>Esta vista esta disponible con la vista coach encendida (interruptor arriba en la barra superior).</p>
+          <p>Esta vista está disponible con la vista coach encendida (interruptor arriba en la barra superior).</p>
         </header>
       </div>
     );
@@ -185,6 +196,11 @@ export default function CoachInvite() {
               </span>
             </div>
             <div className="quickActions">
+              {typeof navigator.share === "function" ? (
+                <button className="btn primary" onClick={() => void shareInvite()} disabled={busy || !invite.invite_enabled}>
+                  Compartir…
+                </button>
+              ) : null}
               <button className="btn" onClick={() => void copyInviteLink()} disabled={busy}>
                 {isNativeApp ? "Copiar código" : "Copiar link"}
               </button>

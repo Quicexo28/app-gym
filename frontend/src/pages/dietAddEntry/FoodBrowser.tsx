@@ -83,7 +83,7 @@ export default function FoodBrowser({
       {activeCategory ? (
         <div className="foodBrowseHead">
           <button type="button" className="chipButton" onClick={() => onPickCategory(null)}>
-            ← Categorias
+            ← Categorías
           </button>
           <span className="chip">
             <span className="foodEmoji" aria-hidden="true">
@@ -107,7 +107,7 @@ export default function FoodBrowser({
 
       {showBrowse && categoryGroups.length > 0 ? (
         <div className="foodBrowseBlock">
-          <span className="smallLabel">Categorias</span>
+          <span className="smallLabel">Categorías</span>
           <div className="foodCategoryGrid">
             {categoryGroups.map((group) => (
               <button

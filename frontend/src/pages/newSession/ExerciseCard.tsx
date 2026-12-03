@@ -1,7 +1,10 @@
 import { isUnilateralName, setSides } from "../../lib/laterality";
 import type { CoachNote } from "../../api";
 import KebabMenu from "../../components/KebabMenu";
-import { APP_LOCALE } from "../../lib/locale";
+import { APP_LOCALE, formatDateDayMonth } from "../../lib/locale";
+import { round1 } from "../../lib/format";
+import type { ExerciseLogPoint } from "../../lib/loadHistory";
+import { fromKg } from "../../lib/units";
 import { formatExerciseNameForCard, formatRepsRange, formatRestRecommendation } from "../../lib/session/format";
 import { setRowAnimationKey } from "../../lib/session/setAnimation";
 import type { RoutineExerciseDraft, SessionDraftCommand } from "../../lib/session/types";
@@ -10,6 +13,8 @@ import type { EffortScale, WeightUnit } from "../../state/preferences";
 type ExerciseCardProps = {
   exercise: RoutineExerciseDraft;
   exIdx: number;
+  /** Ultima vez que se registro este ejercicio; null si no hay historial. */
+  previous: ExerciseLogPoint | null;
   exerciseNotes: CoachNote[];
   noteExpanded: boolean;
   weightUnit: WeightUnit;
@@ -33,6 +38,7 @@ type ExerciseCardProps = {
 export default function ExerciseCard({
   exercise,
   exIdx,
+  previous,
   exerciseNotes,
   noteExpanded,
   weightUnit,
@@ -120,6 +126,8 @@ export default function ExerciseCard({
           const setKey = setRowAnimationKey(exIdx, setIdx);
           const isUnchecking = uncheckingSetKeys.includes(setKey);
           const isDeleting = deletingSetKeys.includes(setKey);
+          const lastSet = previous?.sets[setIdx];
+          const lastLoad = lastSet ? String(round1(fromKg(lastSet.load_kg, weightUnit))) : "";
 
           return (
             <div
@@ -176,6 +184,7 @@ export default function ExerciseCard({
                       })
                     }
                     placeholder={effortScale === "rir" ? "0-6" : "0-10"}
+                    aria-invalid={set.completed && !set.effort.trim() ? true : undefined}
                   />
                 </div>
                 {unilateral ? (
@@ -230,6 +239,25 @@ export default function ExerciseCard({
                   </svg>
                 </button>
               </div>
+              {previous && lastSet ? (
+                <div className="setPrevious">
+                  <span className="small">
+                    {`Anterior (${formatDateDayMonth(previous.date)}): `}
+                    <strong>{`${lastLoad} ${weightUnit} × ${lastSet.reps}`}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    className="btn setPreviousBtn"
+                    aria-label={`Usar la serie anterior en el set ${setIdx + 1}`}
+                    onClick={() => {
+                      onCommand({ type: "set_load", exercise_index: exIdx, set_index: setIdx, value: lastLoad });
+                      onCommand({ type: "set_reps", exercise_index: exIdx, set_index: setIdx, value: String(lastSet.reps) });
+                    }}
+                  >
+                    Usar
+                  </button>
+                </div>
+              ) : null}
             </div>
           );
         })}
@@ -237,7 +265,7 @@ export default function ExerciseCard({
 
       <div className="hstack compact setActions">
         <button className="btn" onClick={() => onAddSet(exIdx)} disabled={hasPendingSetDelete}>
-          + Set vacio
+          + Set vacío
         </button>
         <button className="btn" onClick={() => onDuplicateLastSet(exIdx)} disabled={hasPendingSetDelete}>
           + Duplicar último set

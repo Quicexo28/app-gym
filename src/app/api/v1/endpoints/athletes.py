@@ -17,13 +17,13 @@ from app.auth.deps import get_current_user
 from app.db.engine import get_db
 from app.db.models import (
     ActiveSessionHeartbeat,
-    Athlete,
     CoachAthleteAssignment,
     CoachReport,
     Run,
     TrainingSession,
 )
 from app.db.models_auth import User
+from app.db.repo import athlete_display_names
 
 ACTIVE_NOW_WINDOW_MINUTES = 5
 
@@ -53,13 +53,18 @@ def accessible_athletes(
     own_athlete_id = personal_athlete_id_for_user(user)
     subjects: list[AccessibleSubject] = []
     assigned_idx = 0
+    names = athlete_display_names(db, [i for i in athlete_ids if i != own_athlete_id])
     for athlete_id in athlete_ids:
         if athlete_id == own_athlete_id:
             subjects.append(AccessibleSubject(id=athlete_id, label="Mi perfil", kind="self"))
             continue
         assigned_idx += 1
         subjects.append(
-            AccessibleSubject(id=athlete_id, label=f"Atleta {assigned_idx}", kind="assigned")
+            AccessibleSubject(
+                id=athlete_id,
+                label=names.get(athlete_id) or f"Atleta {assigned_idx}",
+                kind="assigned",
+            )
         )
 
     active_subject_id = own_athlete_id if own_athlete_id in athlete_ids else (athlete_ids[0] if athlete_ids else "")
@@ -119,12 +124,7 @@ def athlete_hub(
             .group_by(Run.athlete_id)
         ).all()
     }
-    display_names = {
-        athlete_id: display_name
-        for athlete_id, display_name in db.execute(
-            select(Athlete.athlete_id, Athlete.display_name).where(Athlete.athlete_id.in_(athlete_ids))
-        ).all()
-    }
+    display_names = athlete_display_names(db, athlete_ids)
     active_threshold = datetime.now(UTC) - timedelta(minutes=ACTIVE_NOW_WINDOW_MINUTES)
     active_now_ids = set(
         db.execute(

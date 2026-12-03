@@ -7,11 +7,16 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.athlete_access import list_accessible_athlete_ids, require_athlete_access
+from app.auth.athlete_access import (
+    list_accessible_athlete_ids,
+    personal_athlete_id_for_user,
+    require_athlete_access,
+)
 from app.auth.deps import require_coach_view
 from app.db.engine import get_db
-from app.db.models import Athlete, CoachReport, CoachReportKind
+from app.db.models import CoachReport, CoachReportKind
 from app.db.models_auth import User
+from app.db.repo import athlete_display_names
 
 DbSession = Annotated[Session, Depends(get_db)]
 router = APIRouter(prefix="/coach/reports", tags=["coach"])
@@ -43,7 +48,9 @@ def list_coach_reports(
         require_athlete_access(db, user, athlete_id)
         athlete_ids = [athlete_id]
     else:
-        athlete_ids = list_accessible_athlete_ids(db, user)
+        # Solo la cartera: la actividad propia del coach no es de un atleta suyo.
+        own_athlete_id = personal_athlete_id_for_user(user)
+        athlete_ids = [i for i in list_accessible_athlete_ids(db, user) if i != own_athlete_id]
 
     rows = (
         db.execute(
@@ -55,14 +62,7 @@ def list_coach_reports(
         .scalars()
         .all()
     )
-    display_names = {
-        row_athlete_id: display_name
-        for row_athlete_id, display_name in db.execute(
-            select(Athlete.athlete_id, Athlete.display_name).where(
-                Athlete.athlete_id.in_(athlete_ids)
-            )
-        ).all()
-    }
+    display_names = athlete_display_names(db, athlete_ids)
     return [
         CoachReportItem(
             id=str(row.id),

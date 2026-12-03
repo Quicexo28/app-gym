@@ -59,7 +59,7 @@ export const FALLBACK_DEFINITIONS: BodyMetricDefinition[] = [
     key: "shoulders_cm",
     label: "Perímetro hombros",
     unit: "cm",
-    description: "Control de desarrollo del hombro y proporcion corporal.",
+    description: "Control de desarrollo del hombro y proporción corporal.",
   },
   {
     key: "neck_cm",
@@ -191,6 +191,14 @@ export function formatPercentDelta(current: number | null, previous: number | nu
   if (Math.abs(pct) < 0.05) return "Sin cambio";
   const sign = pct > 0 ? "+" : "";
   return `${sign}${pct.toFixed(decimals)}%`;
+}
+
+/** Cambio con flecha. Sin color de juicio: bajar puede ser justo lo que se busca. */
+export function formatDeltaArrow(label: string | null): string | null {
+  if (!label) return null;
+  if (label.startsWith("+")) return `↑ ${label.slice(1)}`;
+  if (label.startsWith("-")) return `↓ ${label.slice(1)}`;
+  return label;
 }
 
 export type BodyMeasurementsState = {

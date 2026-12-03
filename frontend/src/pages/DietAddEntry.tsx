@@ -17,6 +17,7 @@ import {
   mealSlotKey,
   parseOptionalNumber,
   todayKey,
+  resolveMealLabel,
   useMealSlots,
 } from "../lib/nutrition/dietApi";
 import { formatDayLong, parseDayKey } from "../lib/dates";
@@ -393,7 +394,7 @@ export default function DietAddEntry() {
       ? `= ${Math.round(previewQty * 10) / 10} ${baseUnitLabel(selectedFood?.basis, quantityUnit)}`
       : undefined;
   const showCaptureHooks = mode === "search";
-  const activeSlotLabel = mealSlots.find((slot) => slot.key === mealSlot)?.label || "Comida";
+  const activeSlotLabel = resolveMealLabel(mealSlot, mealSlots);
 
   const mealSlotField = (
     <MealSlotField

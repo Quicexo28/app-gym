@@ -8,6 +8,8 @@ export { ingestSessions, getSessions, createRun, listRuns, getRunSummary, sendSe
 export type { SessionSet, SessionExercise, SessionRecord, HistorySet, HistoryExercise, SessionHistoryItem, SessionUpdatePayload, IngestResult, RunSummaryInfo, RunCreateResponse, RunListItem, RunScenario, ExerciseState, TrainingEvent, NextSetPrediction, TrainingSignal, Projection, AthleteInsights, PredictionTrackRecord, RunSummaryResponse } from "./sessions";
 export { getAccessibleAthletes, getBodyMetricDefinitions, getBodyMeasurementsHistory, createBodyMeasurement } from "./body";
 export type { AccessibleSubject, AccessibleAthletesResponse, BodyMetricKey, BodyMetricDefinition, BodyMeasurementItem, BodyMeasurementHistoryResponse, BodyMeasurementCreatePayload } from "./body";
+export { getSteps, saveManualSteps, deleteManualSteps } from "./steps";
+export type { StepSource, StepDay, StepsRangeResponse } from "./steps";
 export { getMyProfile, updateMyProfile, listProgressShares, createProgressShare, createProgressComment, deleteProgressShare } from "./profile";
 export type { ProfileGender, ProfileData, ProfileTrainingStats, ProfileContact, ProfileNetwork, ProfileResponse, ProgressSnapshotMetric, ProgressAuthor, ProgressShareCommentItem, ProgressShareItem, ProgressShareListResponse } from "./profile";
 export { getPlanningTemplates, createPlanningTemplate, updatePlanningTemplate, deletePlanningTemplate, getPlanningTemplateTree, linkPlanningTemplateChild, createPlanningAssignment, listPlanningAssignments, getPlanningAssignment, patchPlanningAssignmentStatus, reconcilePlanningAssignment, getPlanningAssignmentMetrics, getPlanningAthleteOverview } from "./planning";

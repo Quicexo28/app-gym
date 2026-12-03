@@ -26,8 +26,9 @@ Textos de la ficha: [ficha-tiendas.md](ficha-tiendas.md). Versión iOS:
   (`android/variables.gradle`, `android/app/build.gradle`).
 - Botón atrás de Android con `@capacitor/app` (`frontend/src/lib/nativeBackButton.ts`).
 - Páginas legales públicas y borrado de cuenta (ver "Cumplimiento de políticas").
-- En nativo están ocultos los pagos de Stripe del plan coach (`CoachInvite.tsx`) y la
-  tarjeta "Pasos"; no hay service worker en el build mobile.
+- En nativo están ocultos los pagos de Stripe del plan coach (`CoachInvite.tsx`); no hay
+  service worker en el build mobile. "Pasos" sí se ve en nativo, solo con registro a mano
+  (no lee Health Connect).
 
 ## ⚠️ Respaldo del keystore (crítico)
 
@@ -155,7 +156,7 @@ cuenta).
 | Información personal | ID de usuario | Sí | No | Obligatorio | id de cuenta, `sub` de Google/Apple |
 | Información personal | Otra info (fecha de nacimiento, género, estatura, biografía) | Sí | No | Opcional | perfil |
 | Salud y forma física | Información de salud (peso, % grasa, medidas, bienestar) | Sí | No | Opcional | |
-| Salud y forma física | Información de forma física (entrenamientos, cargas) | Sí | No | Opcional | núcleo de la app |
+| Salud y forma física | Información de forma física (entrenamientos, cargas, pasos registrados a mano) | Sí | No | Opcional | núcleo de la app |
 | Salud y forma física | Dieta (calorías, macros) | Sí | No | Opcional | tipo "Información de salud" en Play |
 | Fotos y vídeos | Fotos | Sí | No | Opcional | solo fotos de empaques/etiquetas subidas; las de progreso no salen del dispositivo |
 | Actividad en la app | Otro contenido generado por el usuario (notas, comentarios, texto transcrito de voz) | Sí | No | Opcional | |

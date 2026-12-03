@@ -8,6 +8,8 @@
  * registro canonico de micronutrientes (`micronutrients.ts`) — esos ya
  * existen en este directorio y no se tocan aquí.
  */
+import type { MealPresetItem } from "../../api";
+import { quantityUnitDef } from "./units";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -79,6 +81,27 @@ export function genericMealSlotLabel(slot: MealSlot): string {
 /** Nombre a mostrar para un slot: el personalizado si esta entre los activos, si no un fallback genérico. */
 export function resolveMealLabel(slot: MealSlot, slots: MealSlotDef[]): string {
   return slots.find((item) => item.key === slot)?.label ?? genericMealSlotLabel(slot);
+}
+
+/**
+ * Comidas que se ven en un día: las habituales y, al final, las extra de ese día
+ * (con alimentos, o recién agregadas y todavía vacías). Las extra no se guardan en Objetivos.
+ */
+export function mealSlotsForDay(activeSlots: MealSlotDef[], loggedKeys: MealSlot[], addedKeys: MealSlot[]): MealSlotDef[] {
+  const seen = new Set(activeSlots.map((slot) => slot.key));
+  const extras: MealSlotDef[] = [];
+  for (const key of [...loggedKeys, ...addedKeys]) {
+    if (seen.has(key)) continue;
+    seen.add(key);
+    extras.push({ key, label: resolveMealLabel(key, activeSlots) });
+  }
+  return [...activeSlots, ...extras];
+}
+
+/** Ajusta cuántas comidas habituales hay, conservando los nombres de las que quedan. */
+export function resizeMealLabels(labels: string[], count: number): string[] {
+  const size = Math.min(MAX_MEAL_COUNT, Math.max(MIN_MEAL_COUNT, count));
+  return Array.from({ length: size }, (_, idx) => labels[idx] ?? defaultMealLabel(idx));
 }
 
 /**
@@ -202,6 +225,27 @@ export function mealEntryToCreatePayload(entry: MealEntry): MealEntryCreatePaylo
     quantity_value: entry.quantity_value,
     quantity_unit: entry.quantity_unit,
     notes: entry.notes,
+    energy_kcal: entry.energy_kcal,
+    protein_g: entry.protein_g,
+    carbs_g: entry.carbs_g,
+    sugars_g: entry.sugars_g,
+    fiber_g: entry.fiber_g,
+    fat_g: entry.fat_g,
+    sat_fat_g: entry.sat_fat_g,
+    sodium_mg: entry.sodium_mg,
+    micronutrients: entry.micronutrients,
+  };
+}
+
+/** Un alimento ya registrado, como parte de una comida habitual. */
+export function entryToPresetItem(entry: MealEntry): MealPresetItem {
+  const unit = quantityUnitDef(entry.quantity_unit)?.key ?? null;
+  return {
+    food_product_id: entry.food_product_id,
+    food_name: entry.food_name,
+    quantity_g: entry.quantity_g,
+    quantity_value: unit ? entry.quantity_value : null,
+    quantity_unit: unit && entry.quantity_value ? unit : null,
     energy_kcal: entry.energy_kcal,
     protein_g: entry.protein_g,
     carbs_g: entry.carbs_g,

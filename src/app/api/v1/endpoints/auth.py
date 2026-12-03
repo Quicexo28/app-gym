@@ -52,6 +52,7 @@ from app.db.models import (
     RoutineStore,
     RoutineTemplateExerciseIndex,
     Run,
+    StepCount,
     TrainingSession,
 )
 from app.db.models_auth import User, UserSettings
@@ -771,6 +772,7 @@ def _delete_account_rows(db: DbSession, user: User, athlete_ids: list[str]) -> l
             )
         )
     )
+    db.execute(delete(StepCount).where(StepCount.athlete_id.in_(athlete_ids)))
     db.execute(delete(Run).where(Run.athlete_id.in_(athlete_ids)))
     db.execute(delete(TrainingSession).where(TrainingSession.athlete_id.in_(athlete_ids)))
     db.execute(

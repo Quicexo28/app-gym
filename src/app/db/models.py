@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime
 from enum import StrEnum
 
 from sqlalchemy import (
+    CheckConstraint,
     Date,
     DateTime,
     Enum,
@@ -259,6 +260,37 @@ class BodyMeasurement(Base):
         DateTime(timezone=True),
         default=now_utc,
         nullable=False,
+    )
+
+
+class StepCount(Base):
+    """Pasos de un atleta en un dia de su calendario local, por origen del dato.
+
+    `day` es la fecha local que manda el cliente (sin hora ni zona), asi que la zona
+    horaria no puede mover el dato a otro dia. Hay como mucho una fila por origen:
+    un dato manual y uno sincronizado del mismo dia conviven y ninguno pisa al otro
+    (la regla de cual se muestra vive en `app.api.v1.endpoints.steps`).
+    """
+
+    __tablename__ = "step_counts"
+    __table_args__ = (
+        UniqueConstraint("athlete_id", "day", "source", name="uq_step_counts_athlete_day_source"),
+        CheckConstraint("source IN ('manual', 'synced')", name="ck_step_counts_source"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    athlete_id: Mapped[str] = mapped_column(
+        ForeignKey("athletes.athlete_id"),
+        nullable=False,
+    )
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    source: Mapped[str] = mapped_column(String(16), nullable=False)
+    steps: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at_utc: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, nullable=False
+    )
+    updated_at_utc: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc, nullable=False
     )
 
 

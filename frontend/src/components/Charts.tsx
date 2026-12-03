@@ -1,7 +1,10 @@
 export type ChartBar = {
   label: string;
-  value: number;
+  /** `null` = sin dato: la fila queda vacía y no es lo mismo que un 0. */
+  value: number | null;
   valueLabel?: string;
+  /** El 0 es un dato medido (p. ej. pasos): se muestra su etiqueta en vez de "-". */
+  showZero?: boolean;
 };
 
 const PLACEHOLDER_BAR_VALUES = [42, 68, 30, 85, 54, 71, 38];
@@ -53,7 +56,7 @@ export function BarChart({ bars }: { bars: ChartBar[] }) {
     return <ChartPlaceholder variant="bars" height={90} />;
   }
 
-  const max = bars.reduce((acc, bar) => Math.max(acc, bar.value), 0);
+  const max = bars.reduce((acc, bar) => Math.max(acc, bar.value ?? 0), 0);
 
   return (
     <div className="barChart">
@@ -61,12 +64,16 @@ export function BarChart({ bars }: { bars: ChartBar[] }) {
         <div key={`${bar.label}-${idx}`} className="barRow">
           <span className="barLabel small">{bar.label}</span>
           <div className="barTrack">
-            <div
-              className="barFill"
-              style={{ width: `${max > 0 ? Math.max(3, (bar.value / max) * 100) : 0}%` }}
-            />
+            {bar.value === null ? null : (
+              <div
+                className="barFill"
+                style={{ width: `${max > 0 ? Math.max(3, (bar.value / max) * 100) : 0}%` }}
+              />
+            )}
           </div>
-          <span className="barValue small">{bar.value > 0 ? bar.valueLabel ?? String(bar.value) : "-"}</span>
+          <span className="barValue small">
+            {bar.value === null ? "sin dato" : bar.value > 0 || bar.showZero ? bar.valueLabel ?? String(bar.value) : "-"}
+          </span>
         </div>
       ))}
     </div>

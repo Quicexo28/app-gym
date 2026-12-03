@@ -1,9 +1,11 @@
+import { daysAgoLabel } from "../../lib/routineUsage";
 import { formatSetsRange } from "../../lib/storage";
 import type { RoutineTemplate } from "../../lib/storage";
 import { formatExerciseNameForCard, formatRestRecommendation } from "../../lib/session/format";
 
 type PickRoutineStepProps = {
   routines: RoutineTemplate[];
+  lastDone: Map<string, string>;
   routineId: string;
   requestedDayKey: string;
   error: string;
@@ -15,6 +17,7 @@ type PickRoutineStepProps = {
 
 export default function PickRoutineStep({
   routines,
+  lastDone,
   routineId,
   requestedDayKey,
   error,
@@ -106,6 +109,9 @@ export default function PickRoutineStep({
                     {previewNames || "Sin ejercicios"}
                     {hiddenCount > 0 ? ` (+${hiddenCount})` : ""}
                   </span>
+                  {lastDone.has(routine.name) ? (
+                    <span className="chip">{`Hecha ${daysAgoLabel(lastDone.get(routine.name) as string)}`}</span>
+                  ) : null}
                 </button>
               );
             })}

@@ -51,3 +51,12 @@
 .textarea2 {
   min-height: 0;
 }
+
+/* Guardar queda a la vista sin recorrer todos los campos; 80px libra la barra de pestañas. */
+.stickySaveActions {
+  position: sticky;
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  z-index: 5;
+  padding: 8px 0;
+  background: var(--bg-elevated);
+}

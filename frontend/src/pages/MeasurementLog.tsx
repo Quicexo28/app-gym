@@ -9,6 +9,7 @@ import {
   EMPTY_VALUES,
   FIELD_GROUPS,
   parseOptionalNumber,
+  rawMetricValue,
   toLocalInputValue,
   useBodyMeasurements,
 } from "../lib/bodyMetrics";
@@ -23,7 +24,7 @@ export default function MeasurementLog() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [athleteId] = useAthleteId();
-  const { definitions } = useBodyMeasurements(athleteId);
+  const { definitions, history } = useBodyMeasurements(athleteId);
   const definitionByKey = useMemo(() => buildDefinitionByKey(definitions), [definitions]);
 
   const requestedKey = searchParams.get("key") || "";
@@ -69,7 +70,7 @@ export default function MeasurementLog() {
       if (measuredAt.trim()) {
         const parsed = new Date(measuredAt);
         if (Number.isNaN(parsed.getTime())) {
-          setError("La fecha/hora es invalida.");
+          setError("La fecha u hora no es válida.");
           return;
         }
         payload.measured_at = parsed.toISOString();
@@ -85,7 +86,7 @@ export default function MeasurementLog() {
       }
 
       if (!anyMetric) {
-        setError("Debes ingresar un valor numerico.");
+        setError("Debes ingresar un valor numérico.");
         return;
       }
 
@@ -105,6 +106,7 @@ export default function MeasurementLog() {
   function renderInput(key: BodyMetricKey) {
     const info = definitionByKey.get(key);
     if (!info) return null;
+    const last = history.map((item) => rawMetricValue(item, key)).find((value) => value !== null);
     return (
       <label key={key} className="bodyMetricField">
         <span className="smallLabel">{info.label}</span>
@@ -114,7 +116,7 @@ export default function MeasurementLog() {
             value={values[key]}
             onChange={(e) => setFieldValue(key, e.target.value)}
             inputMode="decimal"
-            placeholder="0.0"
+            placeholder={last != null ? `Último: ${last.toFixed(1)}` : "0.0"}
             autoFocus={singleKey === key}
           />
           <span className="suffix">{info.unit}</span>
@@ -166,7 +168,7 @@ export default function MeasurementLog() {
           />
         </label>
 
-        <div className="quickActions">
+        <div className="quickActions stickySaveActions">
           <button className="btn primary" onClick={() => void save()} disabled={saving || !athleteId}>
             {saving ? "Guardando..." : "Guardar medidas"}
           </button>

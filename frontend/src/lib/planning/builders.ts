@@ -87,10 +87,16 @@ export function levelLabel(level: CycleLevel): string {
 }
 
 export function statusLabel(status: CycleStatus): string {
-  if (status === "draft") return "Draft";
+  if (status === "draft") return "Borrador";
   if (status === "active") return "Activo";
   if (status === "completed") return "Completado";
   return "Archivado";
+}
+
+export function blockStatusLabel(status: string): string {
+  if (status === "pending") return "Pendiente";
+  if (status === "completed") return "Completado";
+  return status === "not_applicable" ? "No aplica" : status;
 }
 
 // Nombre de la unidad hija de cada nivel (plural y singular).

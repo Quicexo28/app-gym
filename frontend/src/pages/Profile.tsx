@@ -47,6 +47,12 @@ function shareText(item: ProgressShareItem): string {
   return lines.join("\n");
 }
 
+/** Nombre del plan tal como se ofrece al usuario. */
+function planName(plan: string | undefined): string {
+  if (plan === "pro") return "Plus";
+  return plan === "coach" ? "Coach" : "Gratis";
+}
+
 export default function Profile() {
   const { user } = useAuth();
   const { athleteId, activeSubject } = useAthleteAccess();
@@ -346,7 +352,7 @@ export default function Profile() {
         ) : (
           <div className="chipRow">
             <span className="chip">{data?.email || "-"}</span>
-            <span className="chip">Plan: {data?.plan === "free" || !data?.plan ? "Gratis" : data.plan}</span>
+            <span className="chip">Plan: {planName(data?.plan)}</span>
           </div>
         )}
       </section>

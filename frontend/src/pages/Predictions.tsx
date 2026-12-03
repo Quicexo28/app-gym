@@ -10,6 +10,23 @@ import { useAsyncLoad } from "../lib/useAsyncLoad";
 
 const NO_RUNS: RunListItem[] = [];
 
+// Mismos nombres que los titulos del motor (`coach_ai/suggestions/engine.py`).
+const SCENARIO_LABEL: Record<string, string> = {
+  recovery: "recuperación",
+  maintenance: "mantenimiento",
+  progression: "progresión conservadora",
+  variation: "introducir variación",
+  stabilize: "estabilizar",
+  data_review: "revisar los datos",
+};
+
+function scenarioTitle(name: string | undefined): string {
+  const label = name ? SCENARIO_LABEL[name] : undefined;
+  return label ? `Escenario: ${label}` : "Análisis sin escenario";
+}
+
+const percent = (value: unknown) => (typeof value === "number" ? `${Math.round(value * 100)}%` : "sin dato");
+
 export default function Predictions() {
   const [athleteId] = useAthleteId();
   const [busy, setBusy] = useState(false);
@@ -59,6 +76,10 @@ export default function Predictions() {
           <h3>Análisis recientes</h3>
         </div>
 
+        <p className="small">
+          La confianza dice cuánta evidencia hay en tus datos. La probabilidad compara este escenario con los otros.
+        </p>
+
         {runs.length === 0 ? (
           <div className="emptyState">Todavía no has analizado tu historial.</div>
         ) : (
@@ -70,15 +91,12 @@ export default function Predictions() {
                 onClick={() => nav(`/predictions/run/${encodeURIComponent(r.run_id)}`)}
               >
                 <div className="listMain">
-                  <strong>{r.summary?.top_scenario || "Escenario"}</strong>
+                  <strong>{scenarioTitle(r.summary?.top_scenario)}</strong>
                   <span className="small">{new Date(r.generated_at_utc).toLocaleString(APP_LOCALE)}</span>
                 </div>
                 <div className="listMeta">
-                  <span className="small">
-                    {typeof r.summary?.top_probability === "number"
-                      ? `${Math.round(r.summary.top_probability * 100)}% probabilidad`
-                      : "-"}
-                  </span>
+                  <span className="chip">{`Confianza ${percent(r.summary?.confidence_top)}`}</span>
+                  <span className="small">{`Probabilidad ${percent(r.summary?.top_probability)}`}</span>
                 </div>
               </button>
             ))}

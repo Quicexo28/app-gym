@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import uuid
+from collections.abc import Iterable
 from datetime import datetime
 
 from sqlalchemy import select
@@ -7,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.models import Athlete, TrainingSession
+from app.db.models_auth import UserSettings
 from coach_ai.training_core import Session as DomainSession
 from coach_ai.training_core.metrics import compute_session_metrics
 from coach_ai.training_core.validation import validate_session
@@ -23,6 +26,39 @@ def ensure_athlete_row(db: Session, athlete_id: str) -> None:
     if db.get(Athlete, athlete_id) is not None:
         return
     db.add(Athlete(athlete_id=athlete_id))
+
+
+def athlete_display_names(db: Session, athlete_ids: Iterable[str]) -> dict[str, str]:
+    """Nombre visible por atleta: el que puso el coach o, si no hay, el del perfil del usuario.
+
+    Llamar solo con ids a los que quien consulta ya tiene acceso.
+    """
+    ids = list(athlete_ids)
+    profile_owners: dict[uuid.UUID, str] = {}
+    for athlete_id in ids:
+        if athlete_id.startswith("user_"):
+            try:
+                profile_owners[uuid.UUID(hex=athlete_id.removeprefix("user_"))] = athlete_id
+            except ValueError:
+                continue
+
+    names = {
+        profile_owners[user_id]: name
+        for user_id, name in db.execute(
+            select(UserSettings.user_id, UserSettings.profile_display_name).where(
+                UserSettings.user_id.in_(list(profile_owners))
+            )
+        ).all()
+        if name
+    }
+    names.update(
+        (athlete_id, name)
+        for athlete_id, name in db.execute(
+            select(Athlete.athlete_id, Athlete.display_name).where(Athlete.athlete_id.in_(ids))
+        ).all()
+        if name
+    )
+    return names
 
 
 def upsert_session(db: Session, s: DomainSession) -> dict:

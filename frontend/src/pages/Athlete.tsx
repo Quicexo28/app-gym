@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import {
@@ -6,6 +6,7 @@ import {
   createRun,
   getAthleteMuscleInsights,
   getRunSummary,
+  listRuns,
   markAthleteSeen,
   muscleGroupLabel,
   updateCoachAthlete,
@@ -13,12 +14,17 @@ import {
 import type {
   MuscleGroupState,
   MuscleInsightsResponse,
-  Projection,
-  TrainingSignal,
 } from "../api";
 import { Sparkline } from "../components/Charts";
 import { useAthleteAccess } from "../state/athlete";
 import { errorMessage } from "../lib/errors";
+import { athleteSummary } from "../lib/athleteSummary";
+import { useBodyMeasurements } from "../lib/bodyMetrics";
+import { formatDateDayMonth, formatDateTime } from "../lib/locale";
+import { useAsyncLoad } from "../lib/useAsyncLoad";
+import { useAthleteSessions } from "../lib/useAthleteSessions";
+import { formatWeight } from "../lib/units";
+import { usePreferences } from "../state/preferences";
 import { asPct, signedKg as asKg } from "../lib/format";
 
 const TREND_LABEL: Record<string, string> = {
@@ -55,39 +61,52 @@ export default function AthleteDetail() {
   const { subjects, setAthleteId } = useAthleteAccess();
 
   const [insights, setInsights] = useState<MuscleInsightsResponse | null>(null);
-  // Las señales con carga de referencia viven aqui, en la vista del entrenador:
-  // es quien programa. Al atleta se le muestran las lecturas, sin la carga.
-  const [signals, setSignals] = useState<TrainingSignal[]>([]);
-  const [projections, setProjections] = useState<Projection[]>([]);
   const [editingPlan, setEditingPlan] = useState(false);
   const [draftGroups, setDraftGroups] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [analyzing, setAnalyzing] = useState(false);
 
   useEffect(() => {
     if (!athleteId) return;
     void markAthleteSeen(athleteId).catch(() => {});
   }, [athleteId]);
 
-  useEffect(() => {
-    if (!athleteId) return;
-    let cancelled = false;
-    createRun(athleteId, "volume_load_kg", true)
-      .then((run) => getRunSummary(run.run_id))
-      .then((summary) => {
-        if (cancelled) return;
-        setSignals(summary.insights?.signals ?? []);
-        setProjections(summary.insights?.projections ?? []);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setSignals([]);
-        setProjections([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [athleteId]);
+  // Abrir la ficha solo lee el ultimo analisis: crear uno escribe en la cuenta del atleta.
+  const {
+    data: analysis,
+    loading: loadingAnalysis,
+    reload: reloadAnalysis,
+  } = useAsyncLoad(
+    async () => {
+      const [latest] = await listRuns(athleteId, 1);
+      return latest ? await getRunSummary(latest.run_id) : null;
+    },
+    [athleteId],
+    { skip: !athleteId },
+  );
+  // Las señales con carga de referencia viven aqui, en la vista del entrenador:
+  // es quien programa. Al atleta se le muestran las lecturas, sin la carga.
+  const signals = analysis?.insights?.signals ?? [];
+  const projections = analysis?.insights?.projections ?? [];
+
+  const { sessions, loading: loadingSessions } = useAthleteSessions(athleteId);
+  const { history: measures } = useBodyMeasurements(athleteId, 20);
+  const { prefs } = usePreferences();
+  const summary = useMemo(() => athleteSummary(sessions, measures), [sessions, measures]);
+
+  async function analyzeNow() {
+    setAnalyzing(true);
+    setError("");
+    try {
+      await createRun(athleteId, "volume_load_kg", true);
+      reloadAnalysis();
+    } catch (cause: unknown) {
+      setError(errorMessage(cause));
+    } finally {
+      setAnalyzing(false);
+    }
+  }
 
   useEffect(() => {
     if (!athleteId) return;
@@ -140,6 +159,30 @@ export default function AthleteDetail() {
 
       {error ? <section className="message error">{error}</section> : null}
 
+      <section className="surface">
+        <div className="statsGrid">
+          <article className="statCard">
+            <div className="smallLabel">Última sesión</div>
+            <strong>
+              {loadingSessions ? "…" : summary.lastSessionAt ? formatDateDayMonth(summary.lastSessionAt) : "Sin sesiones"}
+            </strong>
+          </article>
+          <article className="statCard">
+            <div className="smallLabel">Sesiones en 4 semanas</div>
+            <strong>{loadingSessions ? "…" : summary.sessionsLast4w}</strong>
+          </article>
+          <article className="statCard">
+            <div className="smallLabel">Último peso</div>
+            <strong>
+              {summary.weightKg != null
+                ? formatWeight(summary.weightKg, prefs.weightUnit === "lb" ? "lb" : "kg")
+                : "Sin datos"}
+            </strong>
+            {summary.weightAt ? <div className="small">{formatDateDayMonth(summary.weightAt)}</div> : null}
+          </article>
+        </div>
+      </section>
+
       <div className="gridCards">
         <button type="button" className="surfaceButton" onClick={() => openSection("/training")}>
           <strong>Rutinas</strong>
@@ -154,6 +197,28 @@ export default function AthleteDetail() {
           <span className="small">Plan nutricional.</span>
         </button>
       </div>
+
+      <section className="surface">
+        <div className="sectionHead homeHead">
+          <h3>Análisis</h3>
+          <button
+            type="button"
+            className="btn btnSlim"
+            onClick={() => void analyzeNow()}
+            disabled={analyzing || summary.totalSessions === 0}
+          >
+            {analyzing ? "Calculando..." : "Analizar ahora"}
+          </button>
+        </div>
+        <p className="small">
+          {loadingAnalysis
+            ? "Cargando el último análisis..."
+            : analysis
+              ? `Último análisis (${formatDateTime(analysis.generated_at_utc)}).`
+              : "Todavía no hay análisis de este atleta."}{" "}
+          Un análisis nuevo se guarda también en la cuenta del atleta.
+        </p>
+      </section>
 
       {projections.length > 0 ? (
         <section className="surface">
@@ -200,7 +265,7 @@ export default function AthleteDetail() {
                     </span>
                   </div>
                   {projection.current_kg != null ? (
-                    <span className="chip">{`${Math.round(projection.current_kg * 10) / 10} kg`}</span>
+                    <span className="chip noWrapChip">{`1RM est. ${Math.round(projection.current_kg * 10) / 10} kg`}</span>
                   ) : null}
                 </div>
               ))}

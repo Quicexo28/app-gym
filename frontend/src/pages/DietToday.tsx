@@ -4,6 +4,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   createDietEntry,
   deleteDietEntry,
+  getDietEntries,
+  getDietPresets,
   getDietSummary,
   putDietTargets,
   updateDietEntry,
@@ -11,6 +13,7 @@ import {
   type MealSlot,
 } from "../api";
 import KebabMenu from "../components/KebabMenu";
+import MealShortcuts from "../components/MealShortcuts";
 import QuantityField from "../components/QuantityField";
 import { MacroBar, ProgressRing } from "../components/NutritionCharts";
 import { Sparkline } from "../components/Charts";
@@ -19,13 +22,13 @@ import WeekDayPicker from "../components/WeekDayPicker";
 import { addDays, dayKey, formatDayLong, parseDayKey, relativeDayLabel } from "../lib/dates";
 import { foodEmoji } from "../lib/nutrition/foodEmoji";
 import {
-  MAX_MEAL_COUNT,
-  defaultMealLabel,
+  consumedAtForDay,
   mealEntryToCreatePayload,
   mealLabelsFromTargets,
+  mealSlotsForDay,
   mealSlotsFromTargets,
+  nextFreeMealSlot,
   parseOptionalNumber,
-  resolveMealLabel,
   targetsToPayload,
   todayKey,
   useDietToday,
@@ -129,6 +132,12 @@ export default function DietToday() {
   const [entrySaving, setEntrySaving] = useState(false);
 
   const selectedDate = useMemo(() => parseDayKey(selectedKey), [selectedKey]);
+  const previousKey = useMemo(() => dayKey(addDays(selectedDate, -1)), [selectedDate]);
+  // Atajos de registro: si fallan, simplemente no se ofrecen.
+  const { data: previousDay } = useAsyncLoad(() => getDietEntries(athleteId, previousKey), [athleteId, previousKey], {
+    skip: !athleteId,
+  });
+  const { data: presetsData, reload: reloadPresets } = useAsyncLoad(() => getDietPresets(), []);
   const relativeLabel = relativeDayLabel(selectedKey, todayK);
 
   const entriesBySlot = useMemo(() => {
@@ -143,20 +152,24 @@ export default function DietToday() {
 
   const activeSlots = useMemo(() => mealSlotsFromTargets(targets), [targets]);
 
-  // Comidas configuradas primero, en orden; cualquier entry con un slot ya no
-  // configurado (p.ej. una comida extra agregada solo hoy) igual se ve, al final.
-  const orderedSlots = useMemo(() => {
-    const seen = new Set(activeSlots.map((slot) => slot.key));
-    const extra: MealSlotDef[] = [];
-    for (const slot of entriesBySlot.keys()) {
-      if (seen.has(slot)) continue;
-      seen.add(slot);
-      extra.push({ key: slot, label: resolveMealLabel(slot, activeSlots) });
-    }
-    return [...activeSlots, ...extra];
-  }, [activeSlots, entriesBySlot]);
+  // Comidas extra aún vacías, por atleta y día. Con un alimento ya se ven por sus registros.
+  const addedScope = `${athleteId}_${selectedKey}`;
+  const [addedMeals, setAddedMeals] = useState<Record<string, MealSlot[]>>({});
+  const orderedSlots = useMemo(
+    () => mealSlotsForDay(activeSlots, [...entriesBySlot.keys()], addedMeals[addedScope] ?? []),
+    [activeSlots, entriesBySlot, addedMeals, addedScope],
+  );
 
-  const canAddMeal = activeSlots.length < MAX_MEAL_COUNT;
+  const nextExtraSlot = nextFreeMealSlot(orderedSlots);
+
+  function addMealToDay() {
+    if (!nextExtraSlot) return;
+    setAddedMeals((prev) => ({ ...prev, [addedScope]: [...(prev[addedScope] ?? []), nextExtraSlot] }));
+  }
+
+  function removeAddedMeal(slot: MealSlot) {
+    setAddedMeals((prev) => ({ ...prev, [addedScope]: (prev[addedScope] ?? []).filter((key) => key !== slot) }));
+  }
 
   async function persistMealLabels(nextLabels: string[]) {
     if (!athleteId) return;
@@ -182,12 +195,6 @@ export default function DietToday() {
     const labels = mealLabelsFromTargets(targets);
     labels[index] = next;
     await persistMealLabels(labels);
-  }
-
-  async function handleAddMeal() {
-    const labels = mealLabelsFromTargets(targets);
-    if (labels.length >= MAX_MEAL_COUNT) return;
-    await persistMealLabels([...labels, defaultMealLabel(labels.length)]);
   }
 
   /** Borra la comida de la configuración y, si tenia alimentos ese día, también esos registros. */
@@ -413,6 +420,9 @@ export default function DietToday() {
                                 },
                               ]
                             : []),
+                          ...(!configured && slotEntries.length === 0
+                            ? [{ label: "Quitar comida", onSelect: () => removeAddedMeal(slot.key) }]
+                            : []),
                           ...(configured
                             ? [
                                 {
@@ -498,6 +508,21 @@ export default function DietToday() {
                       + Agregar alimento
                     </button>
                   ) : null}
+
+                  {athleteId ? (
+                    <MealShortcuts
+                      key={`${athleteId}_${selectedKey}_${slot.key}`}
+                      athleteId={athleteId}
+                      slot={slot.key}
+                      slotLabel={slot.label}
+                      consumedAt={consumedAtForDay(selectedKey)}
+                      entries={slotEntries}
+                      yesterday={(previousDay?.items ?? []).filter((entry) => entry.meal_slot === slot.key)}
+                      presets={presetsData ?? []}
+                      onLogged={refresh}
+                      onSaved={reloadPresets}
+                    />
+                  ) : null}
                 </div>
               );
             })}
@@ -505,9 +530,9 @@ export default function DietToday() {
 
           {mealsError ? <div className="message error" style={{ marginTop: 12 }}>{mealsError}</div> : null}
 
-          {canAddMeal ? (
+          {nextExtraSlot ? (
             <div className="quickActions mealsCardActions">
-              <button type="button" className="btn btnSlim" onClick={() => void handleAddMeal()} disabled={!athleteId}>
+              <button type="button" className="btn btnSlim" onClick={addMealToDay} disabled={!athleteId}>
                 + Agregar comida
               </button>
             </div>

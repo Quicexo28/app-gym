@@ -66,6 +66,7 @@ export type IngestResult = {
 export type RunSummaryInfo = {
   top_scenario?: string;
   top_probability?: number;
+  confidence_top?: number;
 } & JsonObject;
 
 export type RunCreateResponse = {
