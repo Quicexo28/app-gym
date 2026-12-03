@@ -29,6 +29,8 @@ function groupEvents(events: TrainingEvent[]): [TrainingEvent["kind"], TrainingE
   return [...grouped.entries()];
 }
 
+const PREVIEW_COUNT = 3;
+
 const SIGNAL_LABEL: Record<TrainingSignal["kind"], string> = {
   progression_margin: "Margen",
   effort_at_limit: "Al límite",
@@ -37,6 +39,11 @@ const SIGNAL_LABEL: Record<TrainingSignal["kind"], string> = {
   deload_suggested: "Descarga",
   low_adherence: "Adherencia",
 };
+/** Un rango con extremos iguales no es certeza: el historial no varía lo bastante para medir el margen. */
+function rangeText(low: string, high: string): string {
+  return low === high ? "margen no medible: historial demasiado regular" : `entre ${low} y ${high}`;
+}
+
 /**
  * Proyección basada en la propia tendencia del atleta. El texto es condicional
  * a propósito: si cambia el cumplimiento, deja de valer.
@@ -44,42 +51,46 @@ const SIGNAL_LABEL: Record<TrainingSignal["kind"], string> = {
 function Projections({ projections }: { projections: Projection[] }) {
   const global = projections.find((p) => p.scope === "global");
   const byExercise = projections.filter((p) => p.scope !== "global");
+  const [showAll, setShowAll] = useState(false);
 
   return (
     <>
       {global ? (
         <p className="small">
-          {`Según cómo viene adaptando, si sostiene este plan puede esperar una mejora general de ` +
+          {`Según cómo vienes adaptando, si sostienes este plan puedes esperar una mejora general de ` +
             `${pct(global.expected_change_pct)} en ${global.horizon_weeks} semanas` +
             (global.low_change_pct != null && global.high_change_pct != null
-              ? ` (entre ${pct(global.low_change_pct)} y ${pct(global.high_change_pct)})`
+              ? ` (${rangeText(pct(global.low_change_pct), pct(global.high_change_pct))})`
               : "") +
             (global.adherence != null
-              ? `, manteniendo el ${Math.round(global.adherence * 100)}% de cumplimiento que lleva.`
+              ? `, manteniendo el ${Math.round(global.adherence * 100)}% de cumplimiento que llevas.`
               : ".")}
         </p>
       ) : null}
       <div className="rowList">
-        {byExercise.map((projection) => (
+        {(showAll ? byExercise : byExercise.slice(0, PREVIEW_COUNT)).map((projection) => (
           <div key={projection.scope} className="rowItem signalRow">
             <div className="rowMain">
               <strong>{projection.scope}</strong>
               <span className="small">
                 {`${signed(projection.expected_change_kg)} en ${projection.horizon_weeks} semanas` +
                   (projection.low_change_kg != null && projection.high_change_kg != null
-                    ? ` · entre ${signed(projection.low_change_kg)} y ${signed(
-                        projection.high_change_kg,
-                      )}`
+                    ? ` · ${rangeText(signed(projection.low_change_kg), signed(projection.high_change_kg))}`
                     : "") +
                   ` · ${projection.basis_sessions} sesiones de historial`}
               </span>
             </div>
             {projection.current_kg != null ? (
-              <span className="chip">{kg(projection.current_kg)}</span>
+              <span className="chip noWrapChip">{`1RM est. ${kg(projection.current_kg)}`}</span>
             ) : null}
           </div>
         ))}
       </div>
+      {byExercise.length > PREVIEW_COUNT ? (
+        <button type="button" className="btn btnBlock" style={{ marginTop: 10 }} onClick={() => setShowAll((prev) => !prev)}>
+          {showAll ? "Ver menos" : `Ver los ${byExercise.length} ejercicios`}
+        </button>
+      ) : null}
     </>
   );
 }

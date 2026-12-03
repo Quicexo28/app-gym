@@ -361,6 +361,24 @@
   gap: 8px;
 }
 
+.foodResultRow {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 10px 12px;
+}
+
+.foodResultInfo {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.foodAddBtn {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.3rem;
+}
+
 .foodPendingChip {
   border-color: color-mix(in srgb, var(--accent), var(--border) 50%);
   color: var(--accent);
@@ -789,6 +807,57 @@
   padding-bottom: 4px;
 }
 
+.routineCard .rowMain {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Los ejercicios solo caben en la rejilla de escritorio. */
+.routineCardPreview {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .routineCards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+
+  .routineCardsHead,
+  .routineCards > .surface:not(.routineCard) {
+    grid-column: 1 / -1;
+  }
+
+  .routineCard {
+    flex-wrap: wrap;
+    align-content: space-between;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .routineCard .rowMain {
+    flex-basis: 100%;
+  }
+
+  .routineCardPreview {
+    display: block;
+  }
+}
+
+.draftExerciseHead {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+
+.draftExerciseHead > :first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.noWrapChip {
+  white-space: nowrap;
+}
+
 .microDetails > summary {
   min-height: 44px;
   display: flex;
@@ -892,9 +961,51 @@
   font-size: 10px;
 }
 
-.radarNodeActive .radarLabel {
-  fill: var(--text);
+.familyDetails summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
   font-weight: 700;
+  cursor: pointer;
+}
+
+.familyDetails summary::after {
+  content: "▾";
+  margin-left: 8px;
+}
+
+.familyDetails[open] summary::after {
+  content: "▴";
+}
+
+.familyDetails h4 {
+  margin: 12px 0 2px;
+}
+
+.familyDetails ul {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+}
+
+.familyMuscle {
+  width: 100%;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.familyMuscle[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 /* Papel de cada musculo en un ejercicio (crear / editar) */
@@ -923,4 +1034,13 @@
 
 .muscleRolesName {
   min-width: 110px;
+}
+
+.mealShortcuts {
+  display: grid;
+  gap: 6px;
+}
+
+.mealShortcuts:empty {
+  display: none;
 }

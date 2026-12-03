@@ -386,9 +386,8 @@
   color: var(--text);
 }
 
-.histDayDelete {
-  width: 100%;
-  margin-top: 2px;
+.histDayMenu {
+  margin-left: auto;
 }
 
 /* ---- Ventana de confirmación ---- */

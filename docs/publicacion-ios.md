@@ -157,7 +157,7 @@ publicidad ni personalización).
 | Identificadores | ID de usuario | Sí | id de cuenta, `sub` de Google y de Apple |
 | Identificadores | ID de dispositivo | No | la app no lo recoge |
 | Salud y forma física | Salud | Sí | peso, % de grasa, bienestar (sueño, estrés), medidas |
-| Salud y forma física | Forma física | Sí | entrenamientos, series, cargas, planes |
+| Salud y forma física | Forma física | Sí | entrenamientos, series, cargas, planes, pasos registrados a mano |
 | Contenido del usuario | Fotos o vídeos | Sí | solo fotos de empaques/etiquetas subidas (las de progreso no salen del dispositivo) |
 | Contenido del usuario | Otro contenido del usuario | Sí | notas, comentarios, texto transcrito de voz, comidas y alimentos |
 | Contenido del usuario | Audio | No | el audio se procesa y descarta en el dispositivo |

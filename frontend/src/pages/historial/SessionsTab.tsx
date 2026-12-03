@@ -10,6 +10,7 @@ import {
 import ConfirmDialog from "../../components/ConfirmDialog";
 import HistoryCalendar from "../../components/HistoryCalendar";
 import { deleteSessions } from "../../lib/historyActions";
+import KebabMenu from "../../components/KebabMenu";
 import { useHistoryDelete } from "../../lib/useHistoryDelete";
 import { dayKey, formatDayLong, isoToDayKey, parseDayKey, relativeDayLabel } from "../../lib/dates";
 import { monthOf, sameMonth, shiftMonth, type MonthView } from "../../lib/historyMonth";
@@ -407,6 +408,12 @@ export default function SessionsTab() {
                         }`}
                       </span>
                     </div>
+                    <div className="histDayMenu">
+                      <KebabMenu
+                        ariaLabel="Opciones del día"
+                        actions={[{ label: "Eliminar día completo", destructive: true, onSelect: () => askDeleteDay(group) }]}
+                      />
+                    </div>
                   </header>
 
                   {group.sessions.map((item) => {
@@ -426,7 +433,7 @@ export default function SessionsTab() {
                           </span>
                           <span className="histChips">
                             <span className="histChip">{minutesLabel(item.duration_min)}</span>
-                            <span className="histChip">{`${item.sets_total ?? 0} series`}</span>
+                            <span className="histChip">{item.sets_total === 1 ? "1 serie" : `${item.sets_total ?? 0} series`}</span>
                             {item.volume_load_kg ? (
                               <span className="histChip">{formatWeight(item.volume_load_kg, unit)}</span>
                             ) : null}
@@ -479,14 +486,7 @@ export default function SessionsTab() {
                       </article>
                     );
                   })}
-                  <button
-                    type="button"
-                    className="histBtn dangerSoft histDayDelete"
-                    disabled={del.busyKey === `day:${group.key}`}
-                    onClick={() => askDeleteDay(group)}
-                  >
-                    {del.busyKey === `day:${group.key}` ? "Eliminando día..." : "Eliminar día completo"}
-                  </button>
+                  {del.busyKey === `day:${group.key}` ? <span className="small">Eliminando día...</span> : null}
                 </section>
               );
             })

@@ -70,7 +70,7 @@ export default function DraftExerciseCard({
         onDragStart={(event) => onDragStart(event, exerciseIdentity)}
         onDragEnd={onDragEnd}
       >
-        <div className="hstack" style={{ justifyContent: "space-between" }}>
+        <div className="hstack draftExerciseHead">
           <div className="hstack compact">
             <span className={`chip routineDragHandle ${isDragArmed ? "routineDragHandleArmed" : ""}`} aria-hidden="true">
               <svg className="iconGlyph routineDragHandleIcon" viewBox="0 0 24 24">

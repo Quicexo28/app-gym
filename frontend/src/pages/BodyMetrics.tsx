@@ -5,6 +5,7 @@ import {
   buildDefinitionByKey,
   FIELD_GROUPS,
   formatMetricValue,
+  formatDeltaArrow,
   formatPercentDelta,
   rawMetricValue,
   useBodyMeasurements,
@@ -12,11 +13,6 @@ import {
 import { useAthleteAccess, useAthleteId } from "../state/athlete";
 import { usePreferences } from "../state/preferences";
 import { APP_LOCALE } from "../lib/locale";
-
-function deltaClass(deltaLabel: string | null): string {
-  if (!deltaLabel || deltaLabel === "Sin cambio") return "metricCardDelta flat";
-  return deltaLabel.startsWith("-") ? "metricCardDelta down" : "metricCardDelta up";
-}
 
 export default function BodyMetrics() {
   const navigate = useNavigate();
@@ -27,22 +23,23 @@ export default function BodyMetrics() {
 
   const definitionByKey = useMemo(() => buildDefinitionByKey(definitions), [definitions]);
   const latest = history[0] || null;
-  const previous = history[1] || null;
 
   const cards = useMemo(() => {
     return FIELD_GROUPS.map((group) => ({
       ...group,
       items: group.keys.map((key) => {
         const info = definitionByKey.get(key);
-        const valueLabel = latest ? formatMetricValue(latest, key, prefs.weightUnit) : null;
+        // Un registro puede traer solo algunas medidas: último y anterior se buscan por medida.
+        const [current, previous] = history.filter((entry) => rawMetricValue(entry, key) !== null);
+        const valueLabel = current ? formatMetricValue(current, key, prefs.weightUnit) : null;
         const deltaLabel = formatPercentDelta(
-          latest ? rawMetricValue(latest, key) : null,
+          current ? rawMetricValue(current, key) : null,
           previous ? rawMetricValue(previous, key) : null,
         );
         return { key, label: info?.label || key, valueLabel, deltaLabel };
       }),
     }));
-  }, [definitionByKey, latest, prefs.weightUnit, previous]);
+  }, [definitionByKey, history, prefs.weightUnit]);
 
   const viewing = activeSubject && activeSubject.kind !== "self" ? `Viendo: ${activeSubject.label}` : "";
 
@@ -86,11 +83,17 @@ export default function BodyMetrics() {
                   key={item.key}
                   type="button"
                   className="metricCard"
-                  onClick={() => navigate(`/profile/progress/medida/${item.key}`)}
+                  onClick={() =>
+                    navigate(item.valueLabel ? `/profile/progress/medida/${item.key}` : `/profile/progress/medida/nueva?key=${item.key}`)
+                  }
                 >
                   <span className="smallLabel">{item.label}</span>
                   <strong className="metricCardValue">{item.valueLabel || "Sin datos"}</strong>
-                  <span className={deltaClass(item.deltaLabel)}>{item.deltaLabel || "Sin comparación"}</span>
+                  {item.valueLabel ? (
+                    <span className="metricCardDelta">{formatDeltaArrow(item.deltaLabel) || "Sin comparación"}</span>
+                  ) : (
+                    <span className="metricCardAction">+ Registrar</span>
+                  )}
                 </button>
               ))}
             </div>

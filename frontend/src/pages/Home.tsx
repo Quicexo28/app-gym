@@ -1,4 +1,3 @@
-import { Capacitor } from "@capacitor/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -8,6 +7,7 @@ import {
   getPlanningAssignment,
   getPlanningAthleteOverview,
   getSessions,
+  getSteps,
   listCoachReports,
 } from "../api";
 import type { CoachReportItem, HubSubject, PlanningAssignmentBlock, SessionRecord } from "../api";
@@ -34,9 +34,10 @@ import { useViewScopes } from "../state/viewScopes";
 import { APP_LOCALE, formatDateTime } from "../lib/locale";
 import { errorMessage } from "../lib/errors";
 import { useAsyncLoad } from "../lib/useAsyncLoad";
+import { useActiveSession } from "../state/activeSession";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
-
-const isNativeApp = Capacitor.isNativePlatform();
+import { daysAgoLabel, lastDoneByRoutine } from "../lib/routineUsage";
+import { formatSteps } from "../lib/steps";
 
 const REPORT_KIND_LABEL: Record<CoachReportItem["kind"], string> = {
   session_completed: "completó una sesión",
@@ -62,7 +63,7 @@ function AthleteMiniCard({ subject, onOpen }: { subject: HubSubject; onOpen: () 
         <div className="hstack compact">
           {subject.is_active_now ? <span className="chip activeNowChip">Entrenando</span> : null}
           {subject.unread_reports_count > 0 ? (
-            <span className="chip notifyChip">{subject.unread_reports_count}</span>
+            <span className="chip notifyChip">{`${subject.unread_reports_count} sin ver`}</span>
           ) : null}
         </div>
       </div>
@@ -168,6 +169,10 @@ type RoutineSnapshot = {
 
 const MAX_ACTIVE_ASSIGNMENTS = 4;
 
+function countLabel(count: number, singular: string): string {
+  return `${count} ${count === 1 ? singular : `${singular}s`}`;
+}
+
 function formatExerciseName(name: string): string {
   return name.replace(/\s*>\s*/g, " - ").trim();
 }
@@ -250,6 +255,8 @@ export default function Home() {
   const { prefs } = usePreferences();
   const { coachView } = useViewScopes();
   const nav = useNavigate();
+  const { draft } = useActiveSession();
+  const activeDraft = draft && draft.step === "capture_session" && draft.athleteId === athleteId ? draft : null;
 
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
   const [plannedBlocks, setPlannedBlocks] = useState<PlannedBlock[]>([]);
@@ -264,6 +271,14 @@ export default function Home() {
 
   // La dieta del card en Home sigue al mismo día elegido en el selector semanal (doc `modulo-dieta.md` #6.4).
   const { targets: dietTargets, totals: dietTotals } = useDietToday(athleteId, selectedKey);
+  // Pasos del mismo día elegido. Como el peso, si la carga falla la tarjeta muestra "—".
+  const { data: stepsData } = useAsyncLoad(
+    () => getSteps(athleteId, selectedKey, selectedKey),
+    [athleteId, selectedKey],
+    { skip: !athleteId || coachView },
+  );
+  // Mientras llega el día nuevo no se muestra el valor del día anterior.
+  const daySteps = stepsData?.from_date === selectedKey ? (stepsData.days[0]?.steps ?? null) : null;
 
   // Las rutinas viven en almacenamiento local; AppShell las hidrata desde backend al arrancar.
   useEffect(() => {
@@ -381,6 +396,18 @@ export default function Home() {
     [routines],
   );
 
+  // Dato y regla a la vista (las que llevan mas sin hacerse); quien entrena elige.
+  const routineShortcuts = useMemo(() => {
+    const lastDone = lastDoneByRoutine(sessions);
+    return sortedRoutines
+      .flatMap((routine) => {
+        const day = lastDone.get(routine.name);
+        return day ? [{ routine, day }] : [];
+      })
+      .sort((a, b) => a.day.localeCompare(b.day))
+      .slice(0, 2);
+  }, [sessions, sortedRoutines]);
+
   const dayMarks = useCallback(
     (key: string) => ({
       done: (sessionsByDay.get(key)?.length ?? 0) > 0,
@@ -461,13 +488,23 @@ export default function Home() {
             ) : null}
           </div>
 
-          {daySession ? (
+          {activeDraft ? (
+            <div className="stack compactStack" style={{ marginTop: 12 }}>
+              <strong>{`Sesión activa${activeDraft.routineName ? `: ${activeDraft.routineName}` : ""}`}</strong>
+              <div className="small">Para empezar otra, completa o cancela esta.</div>
+              <div className="quickActions">
+                <button className="btn primary btnBlock" onClick={() => nav("/session/new")}>
+                  Volver a sesión
+                </button>
+              </div>
+            </div>
+          ) : daySession ? (
             <div className="stack compactStack" style={{ marginTop: 12 }}>
               <div className="chipRow">
-                <span className="chip">{`${(daySession.exercises || []).length} ejercicios`}</span>
-                <span className="chip">{`${countSets(daySession)} series`}</span>
+                <span className="chip">{countLabel((daySession.exercises || []).length, "ejercicio")}</span>
+                <span className="chip">{countLabel(countSets(daySession), "serie")}</span>
                 <span className="chip">{formatWeight(dayVolume, prefs.weightUnit)}</span>
-                <span className="chip">{`${daySession.duration_min ?? "-"} min`}</span>
+                <span className="chip">{`${daySession.duration_min != null ? Math.round(daySession.duration_min) : "-"} min`}</span>
                 {daySession.rpe ? <span className="chip">{`RPE ${daySession.rpe}`}</span> : null}
               </div>
               <div className="small">
@@ -487,7 +524,7 @@ export default function Home() {
               <div className="chipRow">
                 {dayBlock.template_name ? <span className="chip">{dayBlock.template_name}</span> : null}
                 {daySnapshot?.routineName ? <span className="chip">{daySnapshot.routineName}</span> : null}
-                {daySnapshot ? <span className="chip">{`${daySnapshot.exercises.length} ejercicios`}</span> : null}
+                {daySnapshot ? <span className="chip">{countLabel(daySnapshot.exercises.length, "ejercicio")}</span> : null}
               </div>
               {dayBlock.objective ? <div className="small">{dayBlock.objective}</div> : null}
               {daySnapshot ? (
@@ -544,6 +581,18 @@ export default function Home() {
                   </button>
                 </div>
               )}
+              {routineShortcuts.length > 0 ? (
+                <div>
+                  <div className="smallLabel">Las que llevan más tiempo sin hacerse</div>
+                  <div className="quickActions" style={{ marginTop: 6 }}>
+                    {routineShortcuts.map(({ routine, day }) => (
+                      <button key={routine.id} type="button" className="btn" onClick={() => openRegister(routine.id)} disabled={!athleteId}>
+                        {`${routine.name} · ${daysAgoLabel(day)}`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </div>
           )}
         </section>
@@ -604,26 +653,30 @@ export default function Home() {
               Sin sesión registrada ni planeada.
             </div>
           )}
+          <div className="quickActions" style={{ marginTop: 12 }}>
+            <button type="button" className="btn" onClick={() => nav("/historial")}>
+              Ver historial ›
+            </button>
+          </div>
         </section>
       ) : null}
 
       {!coachView ? (
-        <div className="homeSplit" style={isNativeApp ? { gridTemplateColumns: "1fr" } : undefined}>
-          {!isNativeApp ? (
-          <button type="button" className="surface cardButton stepsCard" onClick={() => nav("/steps")}>
+        <div className="homeSplit">
+          <button type="button" className="surface cardButton" onClick={() => nav("/steps")}>
             <div className="sectionHead homeHead">
               <h3>Pasos</h3>
               <div className="hstack compact">
-                <span className="mutedValue">—</span>
+                <span className={daySteps === null ? "mutedValue" : "cardValue"}>
+                  {daySteps === null ? "—" : formatSteps(daySteps)}
+                </span>
                 <span className="cardChevron" aria-hidden="true">
                   ›
                 </span>
               </div>
             </div>
           </button>
-          ) : null}
-
-          <button type="button" className="surface cardButton weightCard" onClick={() => nav("/profile/progress")}>
+          <button type="button" className="surface cardButton weightCard btnBlock" onClick={() => nav("/profile/progress")}>
             <div className="sectionHead homeHead">
               <h3>Peso</h3>
               <div className="hstack compact">

@@ -128,7 +128,7 @@ describe("formatQuantity", () => {
 
   it("pluraliza porciones", () => {
     expect(formatQuantity({ quantity_g: 45, quantity_value: 1, quantity_unit: "porcion" })).toBe(
-      "1 porcion",
+      "1 porción",
     );
     expect(formatQuantity({ quantity_g: 90, quantity_value: 2, quantity_unit: "porcion" })).toBe(
       "2 porciones",

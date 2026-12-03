@@ -5,6 +5,7 @@ import { getDietSummary, getDietTargets, type DietSummaryDayItem, type Nutrition
 import ConfirmDialog from "../../components/ConfirmDialog";
 import HistoryCalendar from "../../components/HistoryCalendar";
 import { deleteDietDay } from "../../lib/historyActions";
+import KebabMenu from "../../components/KebabMenu";
 import { useHistoryDelete } from "../../lib/useHistoryDelete";
 import { dayKey, formatDayLong, parseDayKey, relativeDayLabel } from "../../lib/dates";
 import { monthOf, monthRange, shiftMonth, type MonthView } from "../../lib/historyMonth";
@@ -152,6 +153,12 @@ export default function DietTab() {
                     {pct !== null ? `${Math.round(day.totals.energy_kcal)} kcal · ${pct}% del objetivo` : `${Math.round(day.totals.energy_kcal)} kcal`}
                   </span>
                 </div>
+                <div className="histDayMenu">
+                  <KebabMenu
+                    ariaLabel="Opciones del día"
+                    actions={[{ label: "Eliminar día completo", destructive: true, onSelect: () => askDeleteDay(day) }]}
+                  />
+                </div>
               </header>
               {pct !== null ? (
                 <div className="histBar" aria-hidden="true">
@@ -163,14 +170,7 @@ export default function DietTab() {
                 <span className="histChip carbs">{`C ${Math.round(day.totals.carbs_g)} g`}</span>
                 <span className="histChip fat">{`G ${Math.round(day.totals.fat_g)} g`}</span>
               </div>
-              <button
-                type="button"
-                className="histBtn dangerSoft histDayDelete"
-                disabled={del.busyKey === `day:${day.date}`}
-                onClick={() => askDeleteDay(day)}
-              >
-                {del.busyKey === `day:${day.date}` ? "Eliminando día..." : "Eliminar día completo"}
-              </button>
+              {del.busyKey === `day:${day.date}` ? <span className="small">Eliminando día...</span> : null}
             </section>
           );
         })

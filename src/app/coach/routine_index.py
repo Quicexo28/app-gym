@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.coach.muscle_groups import canonicalize_muscle_group
 from app.coach.reports import normalize_exercise_name
 from app.db.models import RoutineTemplateExerciseIndex
+from app.db.repo import ensure_athlete_row
 
 GLOBAL_ROUTINES_SCOPE = "__global__"
 
@@ -46,6 +47,9 @@ def rebuild_routine_template_exercise_index(
             continue
         if not isinstance(routines, list):
             continue
+        # Una cuenta nueva aun no tiene fila en `athletes`; el indice la exige por FK.
+        ensure_athlete_row(db, athlete_id)
+        db.flush()
         for routine in routines:
             if not isinstance(routine, dict):
                 continue

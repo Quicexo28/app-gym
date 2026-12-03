@@ -548,6 +548,15 @@
   width: 100%;
 }
 
+.input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+/* Permite desplazar el final de la sesión por encima del aviso de descanso. */
+body:has(.restFloatBar) .content2 {
+  padding-bottom: calc(210px + env(safe-area-inset-bottom));
+}
+
 .restFloatBar {
   position: fixed;
   right: 16px;
@@ -739,6 +748,25 @@
   cursor: pointer;
 }
 
+/* Con una ventana abierta el boton flotante tapaba su contenido. */
+body:has(.modalOverlay) .voiceDockToggle {
+  display: none;
+}
+
+.setPrevious {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--text-soft);
+}
+
+.setPreviousBtn {
+  min-height: 36px;
+  padding: 2px 14px;
+}
+
 .voiceDockDot {
   width: 8px;
   height: 8px;
@@ -746,7 +774,26 @@
   background: var(--text-soft);
 }
 
-.voiceDockToggle.listening .voiceDockDot {
+.voiceDockToggle.listening /* Con una ventana abierta el boton flotante tapaba su contenido. */
+body:has(.modalOverlay) .voiceDockToggle {
+  display: none;
+}
+
+.setPrevious {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--text-soft);
+}
+
+.setPreviousBtn {
+  min-height: 36px;
+  padding: 2px 14px;
+}
+
+.voiceDockDot {
   background: var(--accent);
 }
 
@@ -877,8 +924,9 @@
 /* Temporizador de sesión: compacto; sticky lo ancla arriba solo al pasar su posición. */
 .sessionTimerBar {
   position: sticky;
+  /* `SessionTimerCard` lo baja al alto real de la barra superior. */
   top: env(safe-area-inset-top);
-  z-index: 70;
+  z-index: 19;
   display: flex;
   align-items: center;
   gap: 10px;

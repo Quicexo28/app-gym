@@ -24,6 +24,7 @@ from app.api.v1.endpoints.runs import router as runs_router
 from app.api.v1.endpoints.runs_list import router as runs_list_router
 from app.api.v1.endpoints.sessions import router as sessions_router
 from app.api.v1.endpoints.settings import router as settings_router
+from app.api.v1.endpoints.steps import router as steps_router
 from app.api.v1.endpoints.webhooks import router as webhooks_router
 
 # IMPORTANTE: SIN prefix aquí. El prefix lo pone app.main al incluir este router.
@@ -34,6 +35,7 @@ api_router.include_router(auth_router)
 api_router.include_router(me_router)
 api_router.include_router(athletes_router)
 api_router.include_router(body_metrics_router)
+api_router.include_router(steps_router)
 api_router.include_router(profile_router)
 api_router.include_router(progress_router)
 api_router.include_router(settings_router)

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import type { SessionRecord } from "../api";
 import { BODY_SLUG_LABELS, type BodySlug } from "../lib/bodyMap";
@@ -60,11 +60,16 @@ export default function MuscleDetailPanel({
   const { prefs } = usePreferences();
   const unit = prefs.weightUnit === "lb" ? "lb" : "kg";
   const stats = useMemo(() => buildMuscleStats(sessions, catalog, slug), [sessions, catalog, slug]);
+  // El musculo puede elegirse desde mucho mas abajo ("Ver mas detalles").
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [slug]);
   const weight = (v: number) => formatWeight(v, unit);
   const percent = (v: number) => `+${v}%`;
 
   return (
-    <div className="muscleDetail" aria-live="polite">
+    <div className="muscleDetail" aria-live="polite" ref={ref}>
       <div className="muscleDetailHead">
         <h3>{BODY_SLUG_LABELS[slug]}</h3>
         <button type="button" className="chipButton" onClick={onClose} aria-label="Cerrar detalle">

@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { getDietSummary, getDietTargets, type DietSummaryDayItem } from "../api";
 import { DietTrendChart } from "../components/NutritionCharts";
 import { addDays, dayKey, formatDayShort, parseDayKey } from "../lib/dates";
+import { targetAdherence } from "../lib/nutrition/adherence";
 import { todayKey } from "../lib/nutrition/dietApi";
 import { useAthleteId } from "../state/athlete";
 import { useAsyncLoad } from "../lib/useAsyncLoad";
@@ -49,13 +50,7 @@ export default function DietHistory() {
       : 0;
 
   const energyTarget = targets?.energy_kcal || 0;
-  const adherencePct =
-    energyTarget > 0 && loggedDays.length > 0
-      ? Math.round(
-          (loggedDays.filter((day) => day.totals.energy_kcal <= energyTarget * 1.1).length / loggedDays.length) *
-            100,
-        )
-      : null;
+  const adherence = energyTarget > 0 && loggedDays.length > 0 ? targetAdherence(loggedDays, energyTarget) : null;
 
   const chartPoints = useMemo(
     () =>
@@ -118,8 +113,15 @@ export default function DietHistory() {
                 <strong>{`${loggedDays.length} / ${days.length}`}</strong>
               </article>
               <article className="statCard">
-                <div className="smallLabel">Dentro del objetivo</div>
-                <strong>{adherencePct !== null ? `${adherencePct}%` : "Sin objetivo"}</strong>
+                <div className="smallLabel">Cerca del objetivo (±10%)</div>
+                <strong>
+                  {adherence
+                    ? `${adherence.near} de ${loggedDays.length} ${loggedDays.length === 1 ? "día" : "días"}`
+                    : energyTarget > 0
+                      ? "Sin datos"
+                      : "Sin objetivo"}
+                </strong>
+                {adherence ? <div className="small">{`${adherence.below} por debajo · ${adherence.above} por encima`}</div> : null}
               </article>
             </div>
           </section>

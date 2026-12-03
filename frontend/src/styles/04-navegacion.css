@@ -245,6 +245,7 @@ body:has(.activeSessionBar) .content2 {
 
 .listItemAction {
   width: 100%;
+  color: inherit;
   text-align: left;
   border: 1px solid var(--border);
   background: var(--bg-elevated);

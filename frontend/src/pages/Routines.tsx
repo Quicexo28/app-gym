@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useNavigate } from "react-router-dom";
 import {
   ALL_EXERCISE_FILTER as ALL,
   ALL_EXERCISE_MOVEMENT_FILTER,
@@ -52,7 +53,9 @@ import ExercisePickerModal from "./routines/ExercisePickerModal";
 import RoutineInfoModal from "./routines/RoutineInfoModal";
 import { useDraftDrag } from "./routines/useDraftDrag";
 
+import { formatExerciseNameForCard } from "../lib/session/format";
 export default function Routines() {
+  const navigate = useNavigate();
   const { confirm, dialog } = useConfirm();
   const { athleteId, subjects } = useAthleteAccess();
   const { coachView } = useViewScopes();
@@ -405,17 +408,18 @@ export default function Routines() {
       }
       const previousRoutine = cloneRoutine(previous);
 
-      const next = items.map((entry) =>
-        entry.id !== editingRoutineId
-          ? entry
-          : {
-              ...entry,
-              name: trimmed,
-              exercises: normalizedExercises,
-              shared_routine_id: entry.shared_routine_id || uid("srt"),
-              updated_at_utc: timestamp,
-            },
-      );
+      const applyEdit = (list: RoutineTemplate[]) =>
+        list.map((entry) =>
+          entry.id !== editingRoutineId
+            ? entry
+            : {
+                ...entry,
+                name: trimmed,
+                exercises: normalizedExercises,
+                shared_routine_id: entry.shared_routine_id || uid("srt"),
+                updated_at_utc: timestamp,
+              },
+        );
 
       const propagationSnapshots: Array<{ athlete_id: string; routine: RoutineTemplate }> = [];
       let propagationResult:
@@ -465,6 +469,8 @@ export default function Routines() {
         }
       }
 
+      // Las rutinas pudieron cambiar mientras el diálogo estaba abierto: se parte de lo guardado.
+      const next = applyEdit(loadRoutines(athleteId));
       setItems(next);
       saveRoutines(next, athleteId);
       resetDraft();
@@ -743,6 +749,18 @@ export default function Routines() {
                 <button type="button" className="rowMain" onClick={() => setInfoRoutineId(routine.id)}>
                   <strong>{routine.name}</strong>
                   <span className="small">{routineSummaryLine(routine)}</span>
+                  <span className="small routineCardPreview">
+                    {routine.exercises.map((exercise) => formatExerciseNameForCard(exercise.name)).join(" · ")}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="btn primary btnSlim"
+                  onClick={() => navigate(`/session/new?routine=${encodeURIComponent(routine.id)}`)}
+                  disabled={routine.exercises.length === 0}
+                  aria-label={`Empezar ${routine.name}`}
+                >
+                  Empezar
                 </button>
                 <KebabMenu
                   ariaLabel={`Opciones de ${routine.name}`}

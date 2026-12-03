@@ -39,6 +39,9 @@ import type {
   SessionTimerState,
 } from "../lib/session/types";
 import { enqueueSessionUpload, isNetworkError } from "../lib/sessionOutbox";
+import { buildExerciseHistory } from "../lib/loadHistory";
+import { lastDoneByRoutine } from "../lib/routineUsage";
+import { useAthleteSessions } from "../lib/useAthleteSessions";
 import { loadRoutines } from "../lib/storage";
 import type { RoutineTemplate } from "../lib/storage";
 import { findCurrentSetTarget } from "../lib/voice/setTarget";
@@ -250,6 +253,9 @@ export default function NewSession() {
     setRoutineExercises((prev) => setAthleteNote(prev, exIdx, value));
   }
 
+  const { sessions: pastSessions } = useAthleteSessions(athleteId);
+  const lastDone = useMemo(() => lastDoneByRoutine(pastSessions), [pastSessions]);
+
   const sessionElapsedMs = useMemo(() => computeSessionElapsedMs(sessionTimer, nowMs), [sessionTimer, nowMs]);
   const sessionElapsedSec = useMemo(() => Math.floor(sessionElapsedMs / 1000), [sessionElapsedMs]);
   const sessionTimerRunning = sessionTimer.running_since_ms !== null && sessionTimer.completed_at_ms === null;
@@ -375,10 +381,15 @@ export default function NewSession() {
   useEffect(() => {
     if (autoStartedRef.current) return;
     if (!requestedRoutineId || !athleteId) return;
-    if (step !== "pick_routine" || routines.length === 0) return;
 
+    // Va antes del filtro por paso: al retomar un borrador, `step` ya es capture_session, y sin
+    // anularlo aquí el arranque se disparaba al cerrar la sesión y creaba otra.
     const stored = activeSessionDraftRef.current;
-    if (stored && stored.athleteId === athleteId) return;
+    if (stored && stored.athleteId === athleteId) {
+      autoStartedRef.current = true;
+      return;
+    }
+    if (step !== "pick_routine" || routines.length === 0) return;
 
     const match = routines.find((item) => item.id === requestedRoutineId);
     if (!match) return;
@@ -571,6 +582,19 @@ export default function NewSession() {
       return false;
     }
 
+    const totalSets = routineExercises.reduce((acc, entry) => acc + entry.sets.length, 0);
+    const savedSets = exercisesOut.reduce((acc, entry) => acc + entry.sets.length, 0);
+    if (savedSets < totalSets) {
+      setCloseRoutineOpen(false);
+      const accepted = await confirm({
+        title: "Hay series sin datos",
+        message: `Series que se guardan: ${savedSets} de ${totalSets}. Las series sin repeticiones o peso se descartan.`,
+        confirmLabel: "Guardar así",
+        cancelLabel: "Seguir anotando",
+      });
+      if (!accepted) return false;
+    }
+
     const payload = buildSessionPayload({
       athleteId,
       startLocal,
@@ -629,6 +653,7 @@ export default function NewSession() {
   if (step === "pick_routine") {
     return (
       <PickRoutineStep
+        lastDone={lastDone}
         routines={sortedRoutines}
         routineId={routineId}
         requestedDayKey={requestedDayKey}
@@ -740,6 +765,7 @@ export default function NewSession() {
                 key={`${selectedRoutine.id}_${exercise.name}_${exIdx}`}
                 exercise={exercise}
                 exIdx={exIdx}
+                previous={buildExerciseHistory(pastSessions, exercise.name).at(-1) ?? null}
                 exerciseNotes={coachNotesByExercise[normalizeExerciseNameForNotes(exercise.name)] || []}
                 noteExpanded={expandedNoteExercise === exIdx}
                 weightUnit={prefs.weightUnit}

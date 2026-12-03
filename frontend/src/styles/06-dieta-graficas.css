@@ -179,20 +179,14 @@ button.surfaceButton {
 
 .metricCardDelta {
   font-size: 0.85rem;
-  font-weight: 700;
-}
-
-.metricCardDelta.up {
-  color: var(--accent);
-}
-
-.metricCardDelta.down {
-  color: var(--danger);
-}
-
-.metricCardDelta.flat {
-  color: var(--text-soft);
   font-weight: 500;
+  color: var(--text-soft);
+}
+
+.metricCardAction {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--accent);
 }
 
 .progressChartWrap {

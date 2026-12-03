@@ -27,6 +27,7 @@ export default function BodyMap({
   formatValue,
   selected,
   onSelect,
+  showList = true,
 }: {
   values: BodyValues;
   unit?: string;
@@ -35,6 +36,8 @@ export default function BodyMap({
   /** Grupo elegido (controlado por quien llama). Con `onSelect`, tocar el cuerpo o la lista lo cambia. */
   selected?: BodySlug | null;
   onSelect?: (slug: BodySlug | null) => void;
+  /** Lista por musculo con su cifra. Sin ella, el modelo tampoco muestra cifras. */
+  showList?: boolean;
 }) {
   const [view, setView] = useState<BodyView>("front");
   const [hover, setHover] = useState<BodySlug | null>(null);
@@ -52,7 +55,7 @@ export default function BodyMap({
     [values],
   );
   const valueText = (value: number) => (formatValue ? formatValue(value) : `${value} ${unit}`);
-  const focusText = focus ? `${BODY_SLUG_LABELS[focus]}: ${valueText(values[focus])}` : "";
+  const focusText = !focus ? "" : showList ? `${BODY_SLUG_LABELS[focus]}: ${valueText(values[focus])}` : BODY_SLUG_LABELS[focus];
 
   return (
     <div className="bodyMap">
@@ -77,7 +80,7 @@ export default function BodyMap({
             </Suspense>
           </div>
           <div className="small bodyMapFocus" aria-live="polite">
-            {focusText || (onSelect ? "Toca un músculo del cuerpo o de la lista para ver su detalle. Arrastra para girarlo." : "Toca un grupo de la lista para resaltarlo. Arrastra el cuerpo para girarlo.")}
+            {focusText || (onSelect ? showList ? "Toca un músculo del cuerpo o de la lista para ver su detalle. Arrastra para girarlo." : "Toca un músculo del cuerpo para ver su detalle. Arrastra para girarlo." : "Toca un grupo de la lista para resaltarlo. Arrastra el cuerpo para girarlo.")}
           </div>
         </div>
       )}
@@ -88,6 +91,7 @@ export default function BodyMap({
         <span className="small">Más</span>
       </div>
 
+      {showList ? (
       <ul className="bodyMapList" aria-label={`Volumen por grupo muscular (${unit})`}>
         {rows.map((slug) => (
           <li key={slug}>
@@ -109,6 +113,7 @@ export default function BodyMap({
           </li>
         ))}
       </ul>
+      ) : null}
     </div>
   );
 }

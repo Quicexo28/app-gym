@@ -532,10 +532,17 @@ export default function Login() {
 
         {error ? <div className="message error">{error}</div> : null}
         {!error && sessionExpired ? (
-          <div className="message">Tu sesión expiro. Inicia sesión de nuevo.</div>
+          <div className="message">Tu sesión expiró. Inicia sesión de nuevo.</div>
         ) : null}
 
-        <div className="stack">
+        <form
+          id="login-form"
+          className="stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!busy && canSubmit) void submit();
+          }}
+        >
           {mode === "login" ? (
             <div>
               <label className="smallLabel">Correo o celular</label>
@@ -629,10 +636,10 @@ export default function Login() {
               </span>
             </label>
           ) : null}
-        </div>
+        </form>
 
         <div className="quickActions">
-          <button type="button" className="btn primary" onClick={submit} disabled={busy || !canSubmit}>
+          <button type="submit" form="login-form" className="btn primary" disabled={busy || !canSubmit}>
             {busy ? "Procesando..." : mode === "login" ? "Entrar" : "Crear cuenta"}
           </button>
 

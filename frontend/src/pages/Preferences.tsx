@@ -3,6 +3,7 @@ import { useState } from "react";
 import "../styles.ajustes.css";
 import { Link, useNavigate } from "react-router-dom";
 
+import ExportData from "../components/ExportData";
 import { deleteMyAccount } from "../api";
 import { LEGAL_ROUTES } from "../lib/legal";
 import { loadRoutines, saveRoutines } from "../lib/storage";
@@ -83,7 +84,7 @@ export default function Preferences() {
       "BORRAR RUTINAS",
     );
     if (!ok) {
-      setDangerError("Confirmacion cancelada.");
+      setDangerError("Confirmación cancelada.");
       return;
     }
 
@@ -134,7 +135,7 @@ export default function Preferences() {
       "BORRAR EJERCICIOS PERSONALIZADOS",
     );
     if (!ok) {
-      setDangerError("Confirmacion cancelada.");
+      setDangerError("Confirmación cancelada.");
       return;
     }
 
@@ -178,7 +179,7 @@ export default function Preferences() {
       "ELIMINAR CUENTA",
     );
     if (!ok) {
-      setDangerError("Confirmacion cancelada.");
+      setDangerError("Confirmación cancelada.");
       return;
     }
 
@@ -216,6 +217,7 @@ export default function Preferences() {
             { label: "RIR", value: "rir", hint: "" },
           ]}
         />
+        <p className="small">RPE: qué tan dura fue la serie (10 = máximo). RIR: cuántas repeticiones más podías hacer.</p>
         <OptionRow
           label="Unidad de carga"
           value={prefs.weightUnit}
@@ -235,6 +237,8 @@ export default function Preferences() {
           ]}
         />
       </section>
+
+      <ExportData />
 
       <section className="surface stack compactStack">
         <div className="sectionHead">

@@ -16,7 +16,7 @@ import os
 import subprocess
 import sys
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
@@ -47,6 +47,7 @@ from app.db.models import (
     ProgressShare,
     ProgressShareComment,
     Run,
+    StepCount,
     TrainingSession,
 )
 from app.db.models_auth import User, UserSettings
@@ -202,6 +203,12 @@ def _training(db: Session, athlete_id: str, author: User) -> None:
             measured_at=datetime(2026, 10, 3, tzinfo=UTC),
             weight_kg=80.0,
         )
+    )
+    db.add_all(
+        [
+            StepCount(athlete_id=athlete_id, day=date(2026, 10, 3), source="manual", steps=8000),
+            StepCount(athlete_id=athlete_id, day=date(2026, 10, 3), source="synced", steps=8100),
+        ]
     )
 
 
@@ -393,6 +400,11 @@ def test_delete_account_removes_every_row_of_the_user(pg_engine, media_root, str
                 TrainingSession.athlete_id == data["shared_managed_aid"]
             )
         ).scalar_one() == 1
+        assert db.execute(
+            select(func.count()).select_from(StepCount).where(
+                StepCount.athlete_id == data["shared_managed_aid"]
+            )
+        ).scalar_one() == 2
         assert db.execute(
             select(CoachAthleteAssignment.coach_user_id).where(
                 CoachAthleteAssignment.athlete_id == data["shared_managed_aid"]

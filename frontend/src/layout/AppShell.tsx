@@ -83,6 +83,7 @@ export default function AppShell() {
           { to: "/session/new", label: "Nueva sesión" },
           { to: "/historial", label: "Historial" },
           { to: "/diet", label: "Dieta" },
+          { to: "/steps", label: "Pasos" },
         ],
       },
       {

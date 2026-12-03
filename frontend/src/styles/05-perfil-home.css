@@ -487,3 +487,7 @@
 .barFill.macro-carbos {
   background: color-mix(in srgb, var(--accent), var(--text) 32%);
 }
+
+.weightCard .sparkline {
+  margin-top: 10px;
+}

@@ -15,11 +15,17 @@ import {
   solveMissingMacro,
   targetsToPayload,
   todayKey,
+  DEFAULT_MEAL_COUNT,
+  MAX_MEAL_COUNT,
+  MIN_MEAL_COUNT,
+  mealLabelsFromTargets,
+  resizeMealLabels,
   useDietToday,
   useMicronutrientRegistry,
   type MacroFieldKey,
   type MacroValues,
 } from "../lib/nutrition/dietApi";
+import Select from "../components/Select";
 import { useAthleteId } from "../state/athlete";
 import { errorMessage } from "../lib/errors";
 import { useAsyncLoad } from "../lib/useAsyncLoad";
@@ -55,6 +61,11 @@ function formToValues(target: NutritionTarget | null): Record<FieldKey, string> 
 
 const NO_DAYS: DietSummaryDayItem[] = [];
 
+const MEAL_COUNT_OPTIONS = Array.from({ length: MAX_MEAL_COUNT - MIN_MEAL_COUNT + 1 }, (_, idx) => {
+  const value = String(MIN_MEAL_COUNT + idx);
+  return { value, label: value };
+});
+
 /** Los 7 días que terminan en el día seleccionado (el rango "semanal" de esta pantalla). */
 function useDietWeek(athleteId: string, selectedKey: string) {
   const fromKey = useMemo(() => dayKey(addDays(parseDayKey(selectedKey), -(WEEK_DAYS - 1))), [selectedKey]);
@@ -84,12 +95,14 @@ export default function DietNutrition() {
   // abre desde esta misma pantalla, sobre los números que se estan mirando.
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<Record<FieldKey, string>>(EMPTY_FORM);
+  const [mealCount, setMealCount] = useState(DEFAULT_MEAL_COUNT);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [msg, setMsg] = useState("");
 
   function openEditor() {
     setForm(formToValues(targets));
+    setMealCount(mealLabelsFromTargets(targets).length);
     setSaveError("");
     setMsg("");
     setEditing(true);
@@ -129,6 +142,10 @@ export default function DietNutrition() {
           carbs_g: values.carbs_g,
           fat_g: values.fat_g,
           fiber_g: parseOptionalNumber(form.fiber_g),
+          // Sin cambio no se envía: así quien nunca las tocó sigue con las comidas por defecto.
+          ...(mealCount === mealLabelsFromTargets(targets).length
+            ? {}
+            : { meal_labels: resizeMealLabels(mealLabelsFromTargets(targets), mealCount) }),
         }),
       );
       refresh();
@@ -255,6 +272,18 @@ export default function DietNutrition() {
               </label>
             </div>
 
+            {/* Sin <label>: reenvia el clic de cada opcion al boton y la lista se reabre. */}
+            <div className="bodyMetricField">
+              <span className="smallLabel">Comidas habituales al día</span>
+              <Select
+                ariaLabel="Comidas habituales al día"
+                value={String(mealCount)}
+                onChange={(value) => setMealCount(Number(value))}
+                options={MEAL_COUNT_OPTIONS}
+              />
+              <span className="small">Vale para todos los días. Para una comida extra de un solo día, usa «+ Agregar comida».</span>
+            </div>
+
             <p className="small">
               {solved
                 ? "Deja un campo vacio y se calcula con 4 kcal/g de proteína y carbos, 9 kcal/g de grasa."
@@ -317,7 +346,7 @@ export default function DietNutrition() {
 
             <details className="microDetails" style={{ marginTop: 18 }}>
               <summary><strong>Micronutrientes</strong></summary>
-            {microRows.length > 0 ? (
+            {microRows.some((row) => row.value > 0) ? (
               <div className="microGrid" style={{ marginTop: 10 }}>
                 {microRows.map((row) => (
                   <MicroBar
@@ -332,7 +361,8 @@ export default function DietNutrition() {
               </div>
             ) : (
               <div className="emptyState" style={{ marginTop: 10 }}>
-                Sin datos de micronutrientes.
+                <strong>Sin datos.</strong> Las comidas de este día no traen micronutrientes. No significa que no los hayas
+                comido.
               </div>
             )}
             </details>
@@ -386,7 +416,7 @@ export default function DietNutrition() {
 
             <details className="microDetails" style={{ marginTop: 18 }}>
               <summary><strong>Micronutrientes (promedio diario)</strong></summary>
-            {weekMicroRows.length > 0 ? (
+            {weekMicroRows.some((row) => row.value > 0) ? (
               <div className="microGrid" style={{ marginTop: 10 }}>
                 {weekMicroRows.map((row) => (
                   <MicroBar
@@ -401,7 +431,9 @@ export default function DietNutrition() {
               </div>
             ) : (
               <div className="emptyState" style={{ marginTop: 10 }}>
-                Aún no hay días registrados en esta semana.
+                {loggedDays.length === 0
+                  ? "Aún no hay días registrados en esta semana."
+                  : "Sin datos: las comidas de esta semana no traen micronutrientes."}
               </div>
             )}
             </details>

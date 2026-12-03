@@ -296,7 +296,7 @@ export default function DietFoods() {
           {showFilters ? (
             <div className="stack compactStack" style={{ marginTop: 4 }}>
               <label>
-                <span className="smallLabel">Categoria</span>
+                <span className="smallLabel">Categoría</span>
                 <Select
                   value={category}
                   onChange={setCategory}
@@ -335,45 +335,46 @@ export default function DietFoods() {
           ) : results.length === 0 ? (
             <div className="emptyState">
               {query.trim() || hasActiveFilters
-                ? "Sin resultados para esta busqueda/filtros."
+                ? "Sin resultados para esta búsqueda/filtros."
                 : "Aún no hay alimentos en el catálogo."}
             </div>
           ) : (
             <div className="stack compactStack">
               {results.slice(0, visibleCount).map((food) => (
-                <article key={food.id} className="foodResultCard">
-                  <div className="foodResultHead">
+                <article key={food.id} className="foodResultCard foodResultRow">
+                  <div className="foodResultInfo">
                     <strong>
                       <span className="foodEmoji" aria-hidden="true">
                         {foodEmoji(food.name, food.category)}
                       </span>
                       {food.name}
                     </strong>
+                    <span className="small">
+                      {[food.brand, food.category, food.source === "tcac" ? "TCAC*" : ""].filter(Boolean).join(" · ")}
+                    </span>
+                    <span className="small">{macroSummary(food)}</span>
                     {food.status === "pending" ? <span className="chip foodPendingChip">Sin verificar</span> : null}
                   </div>
-                  {food.brand || food.category ? (
-                    <span className="small">{[food.brand, food.category].filter(Boolean).join(" · ")}</span>
-                  ) : null}
-                  <span className="small">{macroSummary(food)}</span>
-                  {food.source === "tcac" ? (
-                    <span className="small">Fuente: TCAC 2018 - ICBF</span>
-                  ) : null}
                   <div className="hstack compact">
-                    <button
-                      className="btn primary"
-                      onClick={() => nav("/diet/agregar", { state: { food } })}
-                      disabled={!athleteId}
-                    >
-                      Agregar
-                    </button>
                     {food.owner_user_id && food.owner_user_id === user?.id ? (
-                      <button className="btn" onClick={() => void removeFood(food)}>
+                      <button className="btn btnSlim" onClick={() => void removeFood(food)}>
                         Eliminar
                       </button>
                     ) : null}
+                    <button
+                      className="btn primary foodAddBtn"
+                      onClick={() => nav("/diet/agregar", { state: { food } })}
+                      disabled={!athleteId}
+                      aria-label={`Agregar ${food.name}`}
+                    >
+                      +
+                    </button>
                   </div>
                 </article>
               ))}
+              {results.slice(0, visibleCount).some((food) => food.source === "tcac") ? (
+                <span className="small">* TCAC 2018 - ICBF</span>
+              ) : null}
               {results.length > visibleCount ? (
                 <button type="button" className="btn" onClick={() => setVisibleCount((n) => n + 20)}>
                   {`Ver más (${results.length - visibleCount} restantes)`}
@@ -403,7 +404,7 @@ export default function DietFoods() {
                 className="input"
                 value={newFood.name}
                 onChange={(e) => setNewFood((prev) => ({ ...prev, name: e.target.value }))}
-                placeholder="Ej. Arepa de maiz"
+                placeholder="Ej. Arepa de maíz"
               />
             </label>
             <label>
@@ -416,7 +417,7 @@ export default function DietFoods() {
             </label>
             <div className="bodyMetricGrid">
               <label className="bodyMetricField">
-                <span className="smallLabel">Porcion (g)</span>
+                <span className="smallLabel">Porción (g)</span>
                 <input
                   className="input"
                   inputMode="decimal"

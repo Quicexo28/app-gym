@@ -50,7 +50,7 @@ export default function DeleteAccount() {
           <li>Tu cuenta: correo, celular, contraseña y el vínculo con Google o Apple (a Apple le pedimos revocarlo).</li>
           <li>Tu perfil y tus preferencias.</li>
           <li>Tus entrenamientos, rutinas, planes, ejercicios personalizados y datos de bienestar.</li>
-          <li>Tus medidas corporales.</li>
+          <li>Tus medidas corporales y tus pasos.</li>
           <li>Tu dieta: comidas registradas, objetivos, comidas guardadas y alimentos personales con sus fotos.</li>
           <li>Las señales, proyecciones y registros de proyecciones calculados con tus datos.</li>
           <li>Tu relación con tu coach o tus atletas, las notas y el progreso compartido.</li>

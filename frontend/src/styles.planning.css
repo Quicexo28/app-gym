@@ -15,6 +15,10 @@
   padding-bottom: 2px;
 }
 
+.planningAdvanced .hubTabsWrap {
+  flex-wrap: wrap;
+}
+
 .planningAdvanced .hubTab {
   flex: 0 0 auto;
   border: 1px solid var(--border);

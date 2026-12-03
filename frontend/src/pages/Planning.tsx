@@ -102,7 +102,7 @@ export default function Planning() {
   const [startMode, setStartMode] = useState<CycleStartMode>("auto_on_first_session");
   const [startDate, setStartDate] = useState("");
   const [toleranceDays, setToleranceDays] = useState("2");
-  const [timezone, setTimezone] = useState("UTC");
+  const [timezone, setTimezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
 
   const [assignments, setAssignments] = useState<PlanningAssignment[]>([]);
   const [overview, setOverview] = useState<PlanningAthleteOverview | null>(null);
@@ -585,7 +585,7 @@ export default function Planning() {
         }}
       >
         <summary>Avanzado</summary>
-        <nav className="hubTabs" aria-label="Secciones avanzadas de programación">
+        <nav className="hubTabs hubTabsWrap" aria-label="Secciones avanzadas de programación">
           {PLANNING_TABS.map((item) => (
             <button
               key={item.key}

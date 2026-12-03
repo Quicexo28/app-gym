@@ -5,7 +5,7 @@ import type {
   PlanningAssignmentMetrics,
   PlanningAthleteOverview,
 } from "../../api";
-import { levelLabel, statusLabel, unitLabelPlural, unitLabelSingular } from "../../lib/planning/builders";
+import { blockStatusLabel, levelLabel, statusLabel, unitLabelPlural, unitLabelSingular } from "../../lib/planning/builders";
 
 type Props = {
   loadingAssignments: boolean;
@@ -36,6 +36,10 @@ export default function TrackingTab({
         <h3>Seguimiento</h3>
       </div>
 
+      <p className="small">
+        «Cruzar con sesiones» busca los entrenos ya registrados y marca como hecho lo que corresponda del plan.
+      </p>
+
       {loadingAssignments ? <div className="emptyState">Cargando asignaciones...</div> : null}
       {!loadingAssignments ? (
         <div className="gridCards">
@@ -49,7 +53,7 @@ export default function TrackingTab({
                   Detalle
                 </button>
                 <button className="btn" onClick={() => onReconcile(item.id)}>
-                  Reconciliar
+                  Cruzar con sesiones
                 </button>
                 <button className="btn" onClick={() => onChangeStatus(item.id, "archived")}>
                   Archivar
@@ -88,7 +92,7 @@ export default function TrackingTab({
                   <span className="small">{`${unitLabelSingular(assignmentDetail.level)} ${block.relative_day}`}</span>
                 </div>
                 <div className="listMeta">
-                  <span className="small">{`Estado: ${block.status}`}</span>
+                  <span className="small">{`Estado: ${blockStatusLabel(block.status)}`}</span>
                   <span className="small">{`Objetivo: ${block.target_date || "-"}`}</span>
                 </div>
               </article>
@@ -126,7 +130,7 @@ export default function TrackingTab({
       {overview ? (
         <article className="surface">
           <div className="sectionHead">
-            <h4>Overview sujeto</h4>
+            <h4>Resumen del atleta</h4>
             <p>{`Activos: ${overview.active_assignments.length}`}</p>
           </div>
           <ul className="compactList">

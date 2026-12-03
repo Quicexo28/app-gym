@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   defaultMealLabel,
   energyFromMacros,
+  mealSlotsForDay,
   mealSlotsFromTargets,
+  nextFreeMealSlot,
+  resizeMealLabels,
   solveMissingMacro,
   targetsToPayload,
   type MacroValues,
@@ -123,5 +126,35 @@ describe("targetsToPayload", () => {
       micronutrient_targets: null,
       meal_labels: null,
     });
+  });
+});
+
+describe("comida extra de un día", () => {
+  const habitual = mealSlotsFromTargets(makeTargets({ meal_labels: null }));
+
+  it("se ve solo en el día donde se agrega, sin cambiar las habituales", () => {
+    const today = mealSlotsForDay(habitual, [], ["comida_4"]);
+    expect(today.map((slot) => slot.key)).toEqual(["comida_1", "comida_2", "comida_3", "comida_4"]);
+    expect(mealSlotsForDay(habitual, [], [])).toEqual(habitual);
+  });
+
+  it("sigue visible por sus alimentos y no se duplica", () => {
+    const day = mealSlotsForDay(habitual, ["comida_1", "comida_4"], ["comida_4"]);
+    expect(day.map((slot) => slot.label)).toEqual(["Comida 1", "Comida 2", "Comida 3", "Comida 4"]);
+  });
+
+  it("una segunda extra usa la franja siguiente, y se para en 8", () => {
+    expect(nextFreeMealSlot(mealSlotsForDay(habitual, ["comida_4"], []))).toBe("comida_5");
+    const full = mealSlotsForDay(habitual, [], ["comida_4", "comida_5", "comida_6", "comida_7", "comida_8"]);
+    expect(nextFreeMealSlot(full)).toBeNull();
+  });
+});
+
+describe("resizeMealLabels", () => {
+  it("conserva los nombres, completa los nuevos y respeta 1-8", () => {
+    expect(resizeMealLabels(["Desayuno propio"], 3)).toEqual(["Desayuno propio", "Comida 2", "Comida 3"]);
+    expect(resizeMealLabels(["A", "B", "C"], 2)).toEqual(["A", "B"]);
+    expect(resizeMealLabels(["A"], 0)).toEqual(["A"]);
+    expect(resizeMealLabels([], 20)).toHaveLength(8);
   });
 });
