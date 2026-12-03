@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -16,6 +16,7 @@ import {
 import Select from "../components/Select";
 import { genericMealSlotLabel, parseOptionalNumber } from "../lib/nutrition/dietApi";
 import { foodEmoji } from "../lib/nutrition/foodEmoji";
+import { uid } from "../lib/storage";
 import { useAthleteId } from "../state/athlete";
 import { useAuth } from "../state/auth";
 import { errorMessage } from "../lib/errors";
@@ -109,6 +110,8 @@ export default function DietFoods() {
 
   const [showNewFood, setShowNewFood] = useState(false);
   const [newFood, setNewFood] = useState<NewFoodForm>(EMPTY_NEW_FOOD);
+  // Mismos datos, mismo client_ref: si se perdió la respuesta, reintentar no duplica el alimento.
+  const newFoodRef = useRef({ content: "", ref: "" });
   const [savingFood, setSavingFood] = useState(false);
   const [foodMsg, setFoodMsg] = useState("");
   const [foodError, setFoodError] = useState("");
@@ -202,7 +205,7 @@ export default function DietFoods() {
         setFoodError("El nombre es obligatorio.");
         return;
       }
-      await createDietFood({
+      const payload = {
         name,
         brand: newFood.brand.trim() || null,
         serving_size_g: parseOptionalNumber(newFood.serving_size_g),
@@ -210,7 +213,11 @@ export default function DietFoods() {
         protein_g: parseOptionalNumber(newFood.protein_g),
         carbs_g: parseOptionalNumber(newFood.carbs_g),
         fat_g: parseOptionalNumber(newFood.fat_g),
-      });
+      };
+      const content = JSON.stringify(payload);
+      if (newFoodRef.current.content !== content) newFoodRef.current = { content, ref: uid("food") };
+      await createDietFood({ ...payload, client_ref: newFoodRef.current.ref });
+      newFoodRef.current = { content: "", ref: "" };
       setFoodMsg("Alimento personalizado creado.");
       setNewFood(EMPTY_NEW_FOOD);
       setShowNewFood(false);

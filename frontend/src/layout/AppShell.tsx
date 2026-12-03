@@ -6,13 +6,14 @@ import Select from "../components/Select";
 import SideMenu, { type MenuGroup } from "../components/SideMenu";
 import Switch from "../components/Switch";
 import UndoBar from "../components/UndoBar";
+import { dayKey, formatDayShort, parseDayKey } from "../lib/dates";
 import {
   MEAL_OUTBOX_CHANGED_EVENT,
-  blockedMealCount,
-  discardBlockedMeals,
+  discardMeals,
   flushMealOutbox,
   installMealOutboxAutoFlush,
   mealOutboxCount,
+  stuckMeals,
 } from "../lib/nutrition/mealOutbox";
 import {
   OUTBOX_CHANGED_EVENT,
@@ -44,8 +45,8 @@ export default function AppShell() {
   const { isAdmin, logout } = useAuth();
   const { adminView, coachView, canAdminView, canCoachView, setAdminView, setCoachView } = useViewScopes();
 
-  const [pendingUploads, setPendingUploads] = useState(() => outboxCount() + mealOutboxCount() - blockedMealCount());
-  const [blockedMeals, setBlockedMeals] = useState(blockedMealCount);
+  const [pendingUploads, setPendingUploads] = useState(() => outboxCount() + mealOutboxCount() - stuckMeals().length);
+  const [stuck, setStuck] = useState(stuckMeals);
   const { confirm, dialog } = useConfirm();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
@@ -58,8 +59,8 @@ export default function AppShell() {
     void flushMealOutbox();
 
     const update = () => {
-      setPendingUploads(outboxCount() + mealOutboxCount() - blockedMealCount());
-      setBlockedMeals(blockedMealCount());
+      setPendingUploads(outboxCount() + mealOutboxCount() - stuckMeals().length);
+      setStuck(stuckMeals());
     };
     window.addEventListener(OUTBOX_CHANGED_EVENT, update);
     window.addEventListener(MEAL_OUTBOX_CHANGED_EVENT, update);
@@ -69,16 +70,23 @@ export default function AppShell() {
     };
   }, []);
 
-  async function reviewBlockedMeals() {
+  async function reviewStuckMeals() {
+    const shown = stuck;
+    const list = shown
+      .map(({ payload, created_at_ms, last_error }) => {
+        const day = payload.consumed_at?.slice(0, 10) ?? dayKey(new Date(created_at_ms));
+        return `${payload.food_name || "Alimento sin nombre"} (${formatDayShort(parseDayKey(day))}): ${last_error}`;
+      })
+      .join("; ");
     const discard = await confirm({
-      title: "Comidas sin permiso",
+      title: "Comidas sin subir",
       message:
-        `El servidor no permitió subir ${blockedMeals} comida(s) guardada(s) en este equipo. ` +
+        `El servidor rechazó ${shown.length} comida(s) guardada(s) en este equipo. ${list}. ` +
         "Siguen guardadas y se reintentan solas. Si las descartas se pierden.",
       confirmLabel: "Descartar",
       cancelLabel: "Conservar",
     });
-    if (discard) discardBlockedMeals();
+    if (discard) discardMeals(shown.map((entry) => entry.id));
   }
 
   const canSwitchSubject = canSwitch && coachView;
@@ -168,9 +176,9 @@ export default function AppShell() {
               </span>
             ) : null}
 
-            {blockedMeals > 0 ? (
-              <button type="button" className="chip notifyChip" onClick={() => void reviewBlockedMeals()}>
-                {blockedMeals} sin permiso
+            {stuck.length > 0 ? (
+              <button type="button" className="chip notifyChip" onClick={() => void reviewStuckMeals()}>
+                {stuck.length} con error
               </button>
             ) : null}
 

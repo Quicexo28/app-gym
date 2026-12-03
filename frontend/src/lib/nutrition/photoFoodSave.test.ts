@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   createDietFood: vi.fn(),
-  getDietFoodByBarcode: vi.fn(),
-  searchDietFoods: vi.fn(),
   updateDietFood: vi.fn(),
 }));
 
@@ -41,36 +39,41 @@ describe("ensurePhotoFood: reintentar no duplica", () => {
     expect(api.createDietFood).toHaveBeenCalledTimes(1);
   });
 
-  it("si se perdio la respuesta, lo busca entre los propios antes de crear otro", async () => {
-    api.createDietFood.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-    api.searchDietFoods.mockResolvedValue([personal]);
+  it("si se perdio la respuesta, el reintento manda el mismo client_ref", async () => {
+    api.createDietFood.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(personal);
     const attempt = newPhotoFoodAttempt();
 
     await expect(ensurePhotoFood(attempt, payload)).rejects.toThrow("Failed to fetch");
     const food = await ensurePhotoFood(attempt, payload);
 
     expect(food.id).toBe("food-1");
-    expect(api.createDietFood).toHaveBeenCalledTimes(1);
+    const [first, retry] = api.createDietFood.mock.calls.map(([body]) => body.client_ref);
+    expect(first).toBeTruthy();
+    expect(retry).toBe(first);
+    expect(api.updateDietFood).not.toHaveBeenCalled();
   });
 
-  it("con codigo de barras, un 409 tras perder la respuesta recupera el producto", async () => {
-    api.createDietFood
-      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      .mockRejectedValueOnce(new ApiError(409, "exists"));
-    api.getDietFoodByBarcode.mockResolvedValue(shared);
+  it("si el envio perdido si se guardo y el usuario corrigio, el reintento aplica la correccion", async () => {
+    // El servidor devuelve el alimento del primer envio (mismo client_ref), con sus datos.
+    api.createDietFood.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(personal);
+    api.updateDietFood.mockResolvedValue({ ...personal, protein_g: 7 });
     const attempt = newPhotoFoodAttempt();
-    const withBarcode = { ...payload, barcode: "770" };
+    const corrected = { ...payload, protein_g: 7 };
 
-    await expect(ensurePhotoFood(attempt, withBarcode)).rejects.toThrow();
+    await expect(ensurePhotoFood(attempt, payload)).rejects.toThrow("Failed to fetch");
+    const food = await ensurePhotoFood(attempt, corrected);
 
-    expect((await ensurePhotoFood(attempt, withBarcode)).id).toBe("food-2");
+    expect(api.updateDietFood).toHaveBeenCalledWith("food-1", corrected);
+    expect(food.protein_g).toBe(7);
   });
 
-  it("un 409 sin envio previo no adopta el producto de otro", async () => {
+  it("un 409 no deja el envio como pendiente: el reintento no reutiliza nada", async () => {
     api.createDietFood.mockRejectedValue(new ApiError(409, "exists"));
+    const attempt = newPhotoFoodAttempt();
 
-    await expect(ensurePhotoFood(newPhotoFoodAttempt(), { ...payload, barcode: "770" })).rejects.toThrow("exists");
-    expect(api.getDietFoodByBarcode).not.toHaveBeenCalled();
+    await expect(ensurePhotoFood(attempt, { ...payload, barcode: "770" })).rejects.toThrow("exists");
+    expect(attempt.sent).toBeNull();
+    expect(attempt.food).toBeNull();
   });
 
   it("una correccion sobre un alimento propio lo actualiza", async () => {
@@ -93,7 +96,10 @@ describe("ensurePhotoFood: reintentar no duplica", () => {
     const food = await ensurePhotoFood(attempt, { ...payload, barcode: "770" });
 
     expect(food.id).toBe("food-2");
-    expect(api.createDietFood).toHaveBeenLastCalledWith({ ...payload, barcode: "770" });
+    expect(api.createDietFood).toHaveBeenLastCalledWith(expect.objectContaining({ ...payload, barcode: "770" }));
+    // Otro producto, otro alta: no reutiliza el client_ref del alimento sin codigo.
+    const [first, second] = api.createDietFood.mock.calls.map(([body]) => body.client_ref);
+    expect(second).not.toBe(first);
     expect(api.updateDietFood).not.toHaveBeenCalled();
   });
 

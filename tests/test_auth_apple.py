@@ -94,9 +94,11 @@ class FakeDb:
             self.deletes += 1
             return _ScalarResult(None)
         expr = list(stmt._where_criteria)[0]
+        # Solo modela usuarios: consultas a otras tablas (billing, atletas, rutinas) salen vacias.
+        if not hasattr(expr.right, "value"):
+            return _ScalarResult(None)
         key = expr.left.key
         value = expr.right.value
-        # Solo modela usuarios: consultas a otras tablas (billing, atletas) salen vacias.
         return _ScalarResult(next((u for u in self.users if getattr(u, key, None) == value), None))
 
     def add(self, obj):

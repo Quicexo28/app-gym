@@ -1,12 +1,5 @@
-import {
-  ApiError,
-  createDietFood,
-  getDietFoodByBarcode,
-  searchDietFoods,
-  updateDietFood,
-  type FoodProduct,
-  type FoodProductCreatePayload,
-} from "../../api";
+import { ApiError, createDietFood, updateDietFood, type FoodProduct, type FoodProductCreatePayload } from "../../api";
+import { uid } from "../storage";
 import { PHOTO_FORM_MACRO_KEYS } from "./capture";
 
 /** Lo que ya pasó al guardar el alimento de una foto, para que reintentar no cree otro. */
@@ -16,10 +9,12 @@ export type PhotoFoodAttempt = {
   sent: FoodProductCreatePayload | null;
   /** Datos corregidos sobre un producto que no se puede editar, ya avisados al usuario. */
   warned: string;
+  /** `client_ref` de todos los envíos de este alta: si uno ya se guardó, el servidor no crea otro. */
+  ref: string;
 };
 
 export function newPhotoFoodAttempt(): PhotoFoodAttempt {
-  return { food: null, sent: null, warned: "" };
+  return { food: null, sent: null, warned: "", ref: uid("food") };
 }
 
 function isSameFood(food: FoodProduct, sent: FoodProductCreatePayload): boolean {
@@ -27,6 +22,7 @@ function isSameFood(food: FoodProduct, sent: FoodProductCreatePayload): boolean 
     food.name === sent.name.trim() &&
     (food.brand ?? null) === (sent.brand?.trim() || null) &&
     (food.barcode ?? null) === (sent.barcode?.trim() || null) &&
+    (food.serving_label ?? null) === (sent.serving_label?.trim() || null) &&
     food.basis === sent.basis &&
     (["serving_size_g", ...PHOTO_FORM_MACRO_KEYS] as const).every(
       (key) => sent[key] == null || food[key] === sent[key],
@@ -36,24 +32,14 @@ function isSameFood(food: FoodProduct, sent: FoodProductCreatePayload): boolean 
 
 async function createOnce(attempt: PhotoFoodAttempt, payload: FoodProductCreatePayload): Promise<FoodProduct> {
   const unknown = attempt.sent;
-  // Sin código de barras el servidor aceptaría un duplicado: se busca antes de repetir.
-  if (unknown && !unknown.barcode) {
-    const mine = await searchDietFoods({ q: unknown.name, scope: "mine", limit: 50 });
-    const found = mine.find((food) => isSameFood(food, unknown));
-    if (found) return found;
-  }
   try {
     attempt.sent = payload;
-    return await createDietFood(payload);
+    const food = await createDietFood({ ...payload, client_ref: attempt.ref });
+    // Si el envío sin respuesta sí se guardó, el servidor devuelve ese alimento con sus datos:
+    // `sent` debe describirlos para que `ensurePhotoFood` aplique la corrección.
+    if (unknown && !isSameFood(food, payload)) attempt.sent = unknown;
+    return food;
   } catch (cause: unknown) {
-    // Con código de barras, el 409 tras un envío sin respuesta suele ser nuestro propio producto.
-    if (unknown?.barcode && unknown.barcode === payload.barcode && cause instanceof ApiError && cause.status === 409) {
-      const existing = await getDietFoodByBarcode(unknown.barcode);
-      if (isSameFood(existing, unknown)) {
-        attempt.sent = unknown;
-        return existing;
-      }
-    }
     // Un rechazo claro no deja nada creado; sin red o con error 5xx no se sabe.
     if (cause instanceof ApiError && cause.status < 500) attempt.sent = unknown;
     throw cause;

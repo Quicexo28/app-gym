@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  canSaveTargets,
   defaultMealLabel,
   energyFromMacros,
   entriesLoadedFor,
@@ -172,5 +173,13 @@ describe("entriesLoadedFor", () => {
     expect(entriesLoadedFor(loaded, "athlete_2", "2026-03-01")).toEqual([]);
     expect(entriesLoadedFor(loaded, "athlete_1", "2026-03-02")).toEqual([]);
     expect(entriesLoadedFor(undefined, "athlete_1", "2026-03-01")).toEqual([]);
+  });
+});
+
+describe("canSaveTargets", () => {
+  it("solo permite guardar con los objetivos cargados", () => {
+    expect(canSaveTargets(null, false)).toBe(false);
+    expect(canSaveTargets(makeTargets(), true)).toBe(false);
+    expect(canSaveTargets(makeTargets(), false)).toBe(true);
   });
 });

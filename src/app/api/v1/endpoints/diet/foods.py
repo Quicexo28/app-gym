@@ -10,6 +10,7 @@ from fastapi import (
     Depends,
     HTTPException,
     Query,
+    Response,
     status,
 )
 from pydantic import BaseModel, Field
@@ -56,6 +57,7 @@ class FoodProductCreateRequest(BaseModel):
     sodium_mg: float | None = Field(default=None, ge=0, le=100000)
     cholesterol_mg: float | None = Field(default=None, ge=0, le=10000)
     micronutrients: dict[str, float] | None = None
+    client_ref: str | None = Field(default=None, max_length=64)
 
 
 class FoodProductUpdateRequest(BaseModel):
@@ -435,12 +437,35 @@ def get_food_by_barcode(
     return _serialize_food(row)
 
 
+def _find_food_by_client_ref(db: DbSession, user: User, client_ref: str) -> FoodProduct | None:
+    # Por autor: un ref nunca devuelve el alimento de otra persona.
+    return db.execute(
+        select(FoodProduct).where(
+            FoodProduct.created_by_user_id == user.id, FoodProduct.client_ref == client_ref
+        )
+    ).scalar_one_or_none()
+
+
 @router.post("/foods", response_model=FoodProductItem, status_code=status.HTTP_201_CREATED)
 def create_food_product(
     payload: FoodProductCreateRequest,
+    response: Response,
     user: Annotated[User, Depends(get_current_user)],
     db: Annotated[DbSession, Depends(get_db)],
 ) -> FoodProductItem:
+    """Crea un alimento.
+
+    Idempotencia: si `payload.client_ref` viene y esta persona ya creo un alimento con
+    ese ref, se devuelve ese alimento con 200 en vez de crear otro. Asi un reintento
+    tras perder la respuesta no duplica el alimento (mismo patron que las comidas).
+    """
+    client_ref = (payload.client_ref or "").strip() or None
+    if client_ref:
+        existing = _find_food_by_client_ref(db, user, client_ref)
+        if existing is not None:
+            response.status_code = status.HTTP_200_OK
+            return _serialize_food(existing)
+
     barcode = (payload.barcode or "").strip() or None
 
     # Un producto con barcode se aporta al catalogo compartido (status
@@ -474,12 +499,19 @@ def create_food_product(
         status=status_value,
         verified_count=0,
         created_by_user_id=user.id,
+        client_ref=client_ref,
     )
     db.add(row)
     try:
         db.commit()
     except IntegrityError as err:
         db.rollback()
+        # Carrera: otro envio con el mismo client_ref comiteo entre la busqueda y aqui.
+        if client_ref:
+            existing = _find_food_by_client_ref(db, user, client_ref)
+            if existing is not None:
+                response.status_code = status.HTTP_200_OK
+                return _serialize_food(existing)
         raise HTTPException(
             status_code=409, detail="A product with this barcode already exists."
         ) from err

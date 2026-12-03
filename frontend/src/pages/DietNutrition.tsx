@@ -10,6 +10,7 @@ import {
 import { DietTrendChart, MacroBar, MicroBar, ProgressRing } from "../components/NutritionCharts";
 import { addDays, dayKey, formatDayLong, formatDayShort, parseDayKey, relativeDayLabel } from "../lib/dates";
 import {
+  canSaveTargets,
   energyFromMacros,
   parseOptionalNumber,
   solveMissingMacro,
@@ -106,8 +107,7 @@ function DietNutritionScreen() {
   const [saveError, setSaveError] = useState("");
   const [msg, setMsg] = useState("");
 
-  // Guardar reemplaza la fila entera: sin los objetivos cargados se borrarian comidas y micronutrientes.
-  const targetsReady = targets !== null && !loading;
+  const targetsReady = canSaveTargets(targets, loading);
 
   function openEditor() {
     setForm(formToValues(targets));

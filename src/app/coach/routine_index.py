@@ -1,17 +1,39 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete
+from sqlalchemy import cast, delete, select, update
+from sqlalchemy.dialects.postgresql import JSONB, array
 from sqlalchemy.orm import Session
 
 from app.coach.muscle_groups import canonicalize_muscle_group
 from app.coach.reports import normalize_exercise_name
-from app.db.models import RoutineTemplateExerciseIndex
+from app.db.models import RoutineStore, RoutineTemplateExerciseIndex
 from app.db.repo import ensure_athlete_row
 
 GLOBAL_ROUTINES_SCOPE = "__global__"
+
+
+def remove_athlete_routine_scopes(db: Session, athlete_ids: list[str]) -> None:
+    """Quita de todos los almacenes de rutinas el bloque de cada atleta de `athlete_ids`.
+
+    Un coach guarda las rutinas de cada atleta en su propio almacen, bajo la clave del
+    atleta. Cuando el atleta deja de existir, ese bloque se va con el. El resto del almacen
+    (otros atletas, rutinas globales, las propias) queda igual. Sin commit.
+    """
+    removed = set(athlete_ids)
+    # La columna es JSON; `?|` (tiene alguna de estas claves) solo existe en JSONB.
+    has_block = cast(RoutineStore.store, JSONB)["scopes"].has_any(array(athlete_ids))
+    rows = db.execute(select(RoutineStore.user_id, RoutineStore.store).where(has_block)).all()
+    for user_id, store in rows:
+        scopes = {key: value for key, value in store["scopes"].items() if key not in removed}
+        db.execute(
+            update(RoutineStore)
+            .where(RoutineStore.user_id == user_id)
+            .values(store={**store, "scopes": scopes}, updated_at_utc=datetime.now(UTC))
+        )
 
 
 def _template_key(routine: dict[str, Any]) -> str:

@@ -1,6 +1,6 @@
 import { ApiError, createDietEntry, type MealEntryCreatePayload } from "../../api";
 import { isNetworkError } from "../sessionOutbox";
-import { loadJSON, saveJSON, uid } from "../storage";
+import { loadJSON, saveJSON, storageAccount, uid } from "../storage";
 
 /**
  * Cola local de comidas pendientes de subir (soporte offline), mismo patron
@@ -13,6 +13,7 @@ import { loadJSON, saveJSON, uid } from "../storage";
  * `createMealRefKeeper`) — así el envío directo y los reintentos de la cola
  * viajan con el mismo ref, y el backend devuelve la entrada ya creada en vez
  * de duplicarla (doc `modulo-dieta.md` #7 criterio 6).
+ * La cola es de la cuenta activa (ver `storage.ts`).
  */
 
 export type MealOutboxEntry = {
@@ -20,13 +21,11 @@ export type MealOutboxEntry = {
   payload: MealEntryCreatePayload;
   created_at_ms: number;
   attempts: number;
+  /** Presente si el servidor la rechazó alguna vez. */
   last_error?: string;
-  /** El servidor negó el permiso (403): se aparta, se avisa y solo la borra el usuario. */
-  blocked?: boolean;
 };
 
 const KEY = "coach_ai_meal_outbox_v1";
-const MAX_ATTEMPTS = 20;
 
 export const MEAL_OUTBOX_CHANGED_EVENT = "coach-ai:meal-outbox-changed";
 
@@ -54,13 +53,14 @@ export function mealOutboxCount(): number {
   return readOutbox().length;
 }
 
-/** Comidas apartadas por falta de permiso. */
-export function blockedMealCount(): number {
-  return readOutbox().filter((entry) => entry.blocked).length;
+/** Comidas que el servidor rechazó: siguen en la cola hasta que suban o el usuario las descarte. */
+export function stuckMeals(): MealOutboxEntry[] {
+  return readOutbox().filter((entry) => entry.last_error !== undefined);
 }
 
-export function discardBlockedMeals(): void {
-  writeOutbox(readOutbox().filter((entry) => !entry.blocked));
+/** Descarta solo las comidas indicadas (las que el usuario vio al confirmar). */
+export function discardMeals(ids: string[]): void {
+  writeOutbox(readOutbox().filter((entry) => !ids.includes(entry.id)));
 }
 
 /**
@@ -89,14 +89,17 @@ export function enqueueMealEntry(payload: MealEntryCreatePayload): void {
 }
 
 /**
- * Intenta subir todo lo pendiente. Se detiene al primer fallo de red o sesión
- * vencida (no tiene sentido seguir). Una comida sin permiso se aparta sin gastar
- * intentos. Los demás errores del servidor incrementan attempts. Ninguno de los
- * dos bloquea el resto de la cola.
+ * Intenta subir todo lo pendiente. Nunca borra una comida que no subió. Mismo criterio que
+ * `flushSessionOutbox`:
+ * - Sin red o token rechazado (401): se detiene y conserva esta y las siguientes sin gastar intentos.
+ * - Sin permiso (403): la conserva sin gastar intentos y sigue; se reintenta por si el permiso vuelve.
+ * - Otro rechazo del servidor: suma un intento, la conserva y sigue.
+ * - Si la cuenta cambia a mitad, no sube más ni escribe nada: lo ya subido no se duplica (`client_ref`).
  */
 export async function flushMealOutbox(): Promise<{ uploaded: number; remaining: number }> {
   if (flushing) return { uploaded: 0, remaining: mealOutboxCount() };
   flushing = true;
+  const owner = storageAccount();
   let uploaded = 0;
 
   try {
@@ -105,35 +108,22 @@ export async function flushMealOutbox(): Promise<{ uploaded: number; remaining: 
 
     const keep: MealOutboxEntry[] = [];
     for (const [index, entry] of entries.entries()) {
+      if (storageAccount() !== owner) return { uploaded, remaining: entries.length - uploaded };
       try {
         await createDietEntry(entry.payload);
         uploaded += 1;
       } catch (error: unknown) {
         if (isNetworkError(error) || hasStatus(error, 401)) {
-          // Sin red o sesión vencida: conservar esta y todas las siguientes tal
-          // cual. Gastar intentos con un 401 termina descartando comidas que el
-          // usuario si registro, solo porque el token expiro.
           keep.push(entry, ...entries.slice(index + 1));
           break;
         }
-        if (hasStatus(error, 403)) {
-          // Se reintenta en cada pasada por si el permiso vuelve (p. ej. se reactiva la vista coach).
-          keep.push({ ...entry, blocked: true, last_error: (error as Error).message });
-          continue;
-        }
-        const attempts = entry.attempts + 1;
-        if (attempts < MAX_ATTEMPTS) {
-          keep.push({
-            ...entry,
-            blocked: false,
-            attempts,
-            last_error: error instanceof Error ? error.message : String(error),
-          });
-        } else {
-          console.error("Comida descartada del outbox tras demasiados intentos", entry, error);
-        }
+        const lastError = error instanceof Error ? error.message : String(error);
+        const attempts = hasStatus(error, 403) ? entry.attempts : entry.attempts + 1;
+        keep.push({ ...entry, attempts, last_error: lastError });
       }
     }
+
+    if (storageAccount() !== owner) return { uploaded, remaining: entries.length - uploaded };
 
     // Releer por si se encolo algo durante el flush.
     const fresh = readOutbox();

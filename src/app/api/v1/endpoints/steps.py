@@ -5,6 +5,10 @@ Regla de choque entre origenes: cada dia guarda como mucho un dato `manual` y un
 que ningun dato se pierde en silencio. Para mostrar, manda el manual (el humano es la
 autoridad); el sincronizado sigue guardado y se devuelve aparte en `synced_steps`.
 Borrar el manual vuelve a mostrar el sincronizado.
+
+Permisos: un coach solo escribe o borra el dato `manual` de sus atletas. El `synced` sale
+del telefono de la persona, asi que solo se acepta sobre el atleta propio de quien escribe.
+Cada fila guarda quien escribio su valor actual (`logged_by_user_id`).
 """
 
 from __future__ import annotations
@@ -22,7 +26,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.auth.athlete_access import require_athlete_access
+from app.auth.athlete_access import personal_athlete_id_for_user, require_athlete_access
 from app.auth.deps import get_current_user
 from app.db.engine import get_db
 from app.db.models import StepCount
@@ -115,6 +119,14 @@ class StepsUpsertResponse(BaseModel):
     days: list[StepDayItem]
 
 
+def _require_writable_source(user: User, athlete_id: str, source: StepSource) -> None:
+    """El dato del telefono solo lo escribe o borra la propia persona, nunca su coach."""
+    if source == "synced" and athlete_id != personal_athlete_id_for_user(user):
+        raise HTTPException(
+            status_code=403, detail="Phone steps can only be written to your own profile."
+        )
+
+
 def _day_items(rows: Iterable[StepCount]) -> list[StepDayItem]:
     by_day: dict[date_cls, dict[str, int]] = {}
     for row in rows:
@@ -172,6 +184,7 @@ def upsert_steps(
 ) -> StepsUpsertResponse:
     """Guarda un lote de un solo origen. Repetir el mismo lote deja el mismo estado."""
     athlete_id = require_athlete_access(db, user, payload.athlete_id)
+    _require_writable_source(user, athlete_id, payload.source)
     ensure_athlete_row(db, athlete_id)
     # El INSERT de abajo no pasa por el ORM: la fila del atleta debe existir antes (FK).
     db.flush()
@@ -185,6 +198,7 @@ def upsert_steps(
                 "day": item.date,
                 "source": payload.source,
                 "steps": item.steps,
+                "logged_by_user_id": user.id,
                 "created_at_utc": now,
                 "updated_at_utc": now,
             }
@@ -194,8 +208,12 @@ def upsert_steps(
     db.execute(
         stmt.on_conflict_do_update(
             constraint="uq_step_counts_athlete_day_source",
-            set_={"steps": stmt.excluded.steps, "updated_at_utc": now},
-            # Mismo valor: no se toca la fila, ni siquiera su fecha de cambio.
+            set_={
+                "steps": stmt.excluded.steps,
+                "logged_by_user_id": stmt.excluded.logged_by_user_id,
+                "updated_at_utc": now,
+            },
+            # Mismo valor: no se toca la fila, ni su fecha de cambio ni quien la escribio.
             where=StepCount.steps != stmt.excluded.steps,
         )
     )
@@ -220,6 +238,7 @@ def delete_steps(
 ) -> dict:
     """Borra solo el dato del origen indicado; el del otro origen se queda."""
     normalized = require_athlete_access(db, user, athlete_id)
+    _require_writable_source(user, normalized, source)
     deleted = db.execute(
         delete(StepCount)
         .where(

@@ -158,6 +158,42 @@ describe("paso de las claves de antes a la cuenta", () => {
   });
 });
 
+describe("catálogo de ejercicios por cuenta", () => {
+  const CATALOG_KEY = "coach_ai_exercise_catalog_v2";
+  const item = (owner: string | null) =>
+    JSON.stringify([{ id: "ex_1", group: "Pierna", family: "Sentadilla", scope: "custom", owner_user_id: owner }]);
+
+  it("cada cuenta tiene su copia", () => {
+    storage.setStorageAccount("user_a");
+    storage.saveExerciseCatalog(JSON.parse(item("user_a")));
+
+    storage.setStorageAccount("user_b");
+
+    expect(storage.loadExerciseCatalog()).toEqual([]);
+  });
+
+  it("en un equipo ya separado por cuenta, la copia de antes no se pierde", () => {
+    localStorageStub.setItem(MIGRATED_KEY, "1");
+    localStorageStub.setItem(CATALOG_KEY, item(null));
+
+    storage.setStorageAccount("user_a");
+
+    expect(storage.loadExerciseCatalog()).toHaveLength(1);
+    storage.setStorageAccount("user_b");
+    expect(storage.loadExerciseCatalog()).toEqual([]);
+  });
+
+  it("si tiene ejercicios propios de otra cuenta, pasa a quien los creó", () => {
+    localStorageStub.setItem(CATALOG_KEY, item("user_a"));
+
+    storage.setStorageAccount("user_b");
+    expect(storage.loadExerciseCatalog()).toEqual([]);
+
+    storage.setStorageAccount("user_a");
+    expect(storage.loadExerciseCatalog()).toHaveLength(1);
+  });
+});
+
 describe("sincronización de rutinas al cambiar de cuenta", () => {
   it("un envío pendiente de la cuenta anterior no sale con la cuenta siguiente", async () => {
     vi.useFakeTimers();

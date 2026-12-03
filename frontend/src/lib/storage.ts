@@ -14,14 +14,20 @@ const ACCOUNT_KEYS = new Set([
   "coach_ai_active_subject_id_v1", // state/athlete.tsx
   "coach_ai_athlete_list_v1", // lib/athleteList.ts
 ]);
-// Marca de que las claves de antes (sin cuenta) ya pasaron a su dueño. Se hace una sola vez:
+// Copia del catálogo de ejercicios. Se separó por cuenta después que las de arriba.
+const CATALOG_KEYS = [
+  "coach_ai_exercise_catalog_v2",
+  "coach_ai_exercise_catalog_v1", // formato antiguo
+];
+// Marcas de que las claves de antes (sin cuenta) ya pasaron a su dueño. Se hace una sola vez:
 // si no, cada entrada se quedaría con lo que se escribiera sin sesión.
 const KEY_ACCOUNT_MIGRATED = "coach_ai_storage_by_account_v1";
+const KEY_CATALOG_MIGRATED = "coach_ai_catalog_by_account_v1";
 
 let storageOwner: string | null = null;
 
 function storageKey(key: string): string {
-  return storageOwner && ACCOUNT_KEYS.has(key) ? `${key}@${storageOwner}` : key;
+  return storageOwner && (ACCOUNT_KEYS.has(key) || CATALOG_KEYS.includes(key)) ? `${key}@${storageOwner}` : key;
 }
 
 /** Cuenta dueña de los datos guardados ahora (null sin sesión). */
@@ -39,7 +45,10 @@ export function setStorageAccount(userId: string | null): void {
   if (next === storageOwner) return;
   storageOwner = next;
   stopRoutineSync();
-  if (next) migrateLegacyAccountKeys();
+  if (next) {
+    migrateLegacyAccountKeys();
+    migrateLegacyCatalog(next);
+  }
 }
 
 function migrateLegacyAccountKeys(): void {
@@ -53,6 +62,35 @@ function migrateLegacyAccountKeys(): void {
     if (complete) localStorage.setItem(KEY_ACCOUNT_MIGRATED, "1");
   } catch (err) {
     console.error("No se pudieron pasar los datos guardados a la cuenta", err);
+  }
+}
+
+/**
+ * El catálogo de antes puede ser de otra cuenta del mismo equipo: si tiene ejercicios propios,
+ * pasa a quien los creó; si no, a la cuenta que entra.
+ */
+function migrateLegacyCatalog(current: string): void {
+  try {
+    if (localStorage.getItem(KEY_CATALOG_MIGRATED) === "1") return;
+    const owner = catalogOwner(localStorage.getItem(CATALOG_KEYS[0])) ?? current;
+    let complete = true;
+    for (const key of CATALOG_KEYS) {
+      if (!moveKey(key, `${key}@${owner}`)) complete = false;
+    }
+    if (complete) localStorage.setItem(KEY_CATALOG_MIGRATED, "1");
+  } catch (err) {
+    console.error("No se pudo pasar el catálogo guardado a la cuenta", err);
+  }
+}
+
+function catalogOwner(raw: string | null): string | null {
+  try {
+    const items: unknown = JSON.parse(raw ?? "[]");
+    if (!Array.isArray(items)) return null;
+    const owned = items.find((item: Partial<ExerciseCatalogItem> | null) => item?.owner_user_id);
+    return (owned as ExerciseCatalogItem | undefined)?.owner_user_id ?? null;
+  } catch {
+    return null;
   }
 }
 
