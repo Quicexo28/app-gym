@@ -31,6 +31,13 @@ export function saveManualSteps(athleteId: string, date: string, steps: number):
   });
 }
 
+export function saveSyncedSteps(athleteId: string, days: { date: string; steps: number }[]): Promise<{ days: StepDay[] }> {
+  return http("/api/v1/steps", {
+    method: "PUT",
+    body: JSON.stringify({ athlete_id: athleteId, source: "synced", days }),
+  });
+}
+
 export function deleteManualSteps(athleteId: string, date: string): Promise<{ ok: boolean }> {
   const qs = new URLSearchParams({ source: "manual" });
   return http(`/api/v1/steps/${encodeURIComponent(athleteId)}/${encodeURIComponent(date)}?${qs.toString()}`, {

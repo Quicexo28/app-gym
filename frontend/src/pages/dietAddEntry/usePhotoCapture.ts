@@ -6,6 +6,7 @@ import { buildLabelPrefill, PHOTO_FORM_MACRO_KEYS, type PhotoFormMacroKey } from
 import { parseNutritionLabel } from "../../lib/nutrition/labelParser";
 import { currentOcrProvider } from "../../lib/nutrition/ocr";
 import { captureNativePhoto } from "../../lib/nutrition/photoCapture";
+import { newPhotoFoodAttempt } from "../../lib/nutrition/photoFoodSave";
 import type { QuantityUnitKey } from "../../lib/nutrition/units";
 import {
   emptyPhotoMacroForm,
@@ -34,6 +35,7 @@ export function usePhotoCapture(setError: (message: string) => void) {
   const [ocrWarning, setOcrWarning] = useState("");
   const frontFileInputRef = useRef<HTMLInputElement | null>(null);
   const nutritionFileInputRef = useRef<HTMLInputElement | null>(null);
+  const foodAttemptRef = useRef(newPhotoFoodAttempt());
 
   // Libera los object URLs de las fotos capturadas al desmontar la pantalla.
   useEffect(() => {
@@ -60,6 +62,7 @@ export function usePhotoCapture(setError: (message: string) => void) {
     setFrontPhoto(null);
     setNutritionPhoto(null);
     setOcrWarning("");
+    foodAttemptRef.current = newPhotoFoodAttempt();
   }
 
   async function handleCapturePhoto(kind: "front" | "nutrition") {
@@ -161,6 +164,7 @@ export function usePhotoCapture(setError: (message: string) => void) {
     ocrWarning,
     frontFileInputRef,
     nutritionFileInputRef,
+    foodAttemptRef,
     resetPhotoForm,
     handleCapturePhoto,
     handleFileInputChange,

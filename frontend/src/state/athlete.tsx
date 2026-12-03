@@ -6,7 +6,8 @@ import type { AccessibleAthletesResponse, AccessibleSubject } from "../api";
 import { getAccessibleAthletes } from "../api";
 import { useAuth } from "./auth";
 import { useViewScopes } from "./viewScopes";
-import { errorMessage } from "../lib/errors";
+import { readAthleteList, saveAthleteList, type AthleteList } from "../lib/athleteList";
+import { errorMessage, isAccessDenied } from "../lib/errors";
 import { loadString, removeKey, saveString } from "../lib/storage";
 
 type AthleteContextValue = {
@@ -18,6 +19,8 @@ type AthleteContextValue = {
   selfAthleteId: string;
   canSwitch: boolean;
   error: string;
+  /** La última carga falló por red o servidor: la lista es la guardada (o vacía). */
+  offline: boolean;
   setAthleteId: (id: string) => void;
   refresh: () => Promise<void>;
 };
@@ -50,6 +53,7 @@ export function AthleteProvider({ children }: { children: ReactNode }) {
   const [selfAthleteId, setSelfAthleteId] = useState<string>("");
   const [canSwitch, setCanSwitch] = useState(false);
   const [error, setError] = useState("");
+  const [offline, setOffline] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const normalizeSubjects = useCallback((res: AccessibleAthletesResponse): AccessibleSubject[] => {
@@ -110,6 +114,17 @@ export function AthleteProvider({ children }: { children: ReactNode }) {
     persistAthleteId(first);
   }, []);
 
+  const applyList = useCallback(
+    (list: AthleteList) => {
+      setSubjects(list.subjects);
+      setAthleteIds(list.subjects.map((subject) => subject.id));
+      setSelfAthleteId(list.subjects.find((subject) => subject.kind === "self")?.id || "");
+      setCanSwitch(list.canSwitch);
+      applySelection(list.subjects, list.serverDefault);
+    },
+    [applySelection],
+  );
+
   const refresh = useCallback(async () => {
     if (!isAuthenticated) {
       setAthleteIds([]);
@@ -118,7 +133,9 @@ export function AthleteProvider({ children }: { children: ReactNode }) {
       setAthleteIdState("");
       setCanSwitch(false);
       setError("");
+      setOffline(false);
       setLoading(false);
+      // Ya sin cuenta activa: no toca la elección guardada de la cuenta que salió (storage.ts).
       persistAthleteId(null);
       return;
     }
@@ -128,31 +145,58 @@ export function AthleteProvider({ children }: { children: ReactNode }) {
     try {
       const res = await getAccessibleAthletes();
       const nextSubjects = normalizeSubjects(res);
-      const ids = nextSubjects.map((subject) => subject.id);
-      const self = nextSubjects.find((subject) => subject.kind === "self") || null;
-
-      setSubjects(nextSubjects);
-      setAthleteIds(ids);
-      setSelfAthleteId(self?.id || "");
-      setCanSwitch(Boolean(res.can_switch ?? ids.length > 1));
-      applySelection(nextSubjects, res.active_subject_id || null);
+      const list: AthleteList = {
+        subjects: nextSubjects,
+        canSwitch: Boolean(res.can_switch ?? nextSubjects.length > 1),
+        serverDefault: res.active_subject_id || null,
+      };
+      saveAthleteList(list);
+      applyList(list);
+      setOffline(false);
     } catch (cause: unknown) {
+      setError(errorMessage(cause));
+      if (isAccessDenied(cause)) {
+        // Token rechazado o sin permiso: esta cuenta ya no debe ver esos atletas.
+        setAthleteIds([]);
+        setSubjects([]);
+        setSelfAthleteId("");
+        setAthleteIdState("");
+        setCanSwitch(false);
+        setOffline(false);
+        persistAthleteId(null);
+        return;
+      }
+      // Sin señal o servidor caído: se sigue con la última lista y el atleta elegido, y se
+      // reintenta al reconectar. Sin lista guardada se conserva al menos el atleta elegido.
+      setOffline(true);
+      const cached = readAthleteList();
+      if (cached) {
+        applyList(cached);
+        return;
+      }
       setAthleteIds([]);
       setSubjects([]);
       setSelfAthleteId("");
-      setAthleteIdState("");
       setCanSwitch(false);
-      setError(errorMessage(cause));
-      persistAthleteId(null);
+      setAthleteIdState(readStoredAthleteId() ?? "");
     } finally {
       setLoading(false);
     }
-  }, [applySelection, isAuthenticated, normalizeSubjects]);
+  }, [applyList, isAuthenticated, normalizeSubjects]);
 
   useEffect(() => {
     if (!authReady || !scopesReady) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- recarga desde la API al cambiar la sesión o la vista; limpia el estado o activa la carga.
     void refresh();
   }, [authReady, coachView, refresh, scopesReady]);
+
+  // Si la última carga falló por red, se reintenta al volver la conexión.
+  useEffect(() => {
+    if (!offline) return;
+    const retry = () => void refresh();
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [offline, refresh]);
 
   const setAthleteId = useCallback(
     (id: string) => {
@@ -179,6 +223,7 @@ export function AthleteProvider({ children }: { children: ReactNode }) {
       selfAthleteId,
       canSwitch,
       error,
+      offline,
       setAthleteId,
       refresh,
     }),
@@ -190,6 +235,7 @@ export function AthleteProvider({ children }: { children: ReactNode }) {
       canSwitch,
       error,
       loading,
+      offline,
       scopesReady,
       refresh,
       selfAthleteId,

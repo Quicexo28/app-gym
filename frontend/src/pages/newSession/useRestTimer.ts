@@ -44,10 +44,6 @@ export function useRestTimer(initialRestTimer: RestTimerState | null) {
   }, []);
 
   useEffect(() => {
-    setNotificationCapability(detectNotificationCapability());
-  }, []);
-
-  useEffect(() => {
     if (restTimeoutRef.current !== null) {
       window.clearTimeout(restTimeoutRef.current);
       restTimeoutRef.current = null;

@@ -235,6 +235,7 @@ export function useSessionVoice({ step, initialAudit, initialUsed }: UseSessionV
 
   useEffect(() => {
     if (step === "capture_session") return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- apaga el reconocedor de voz (sistema externo) al salir del paso de captura.
     void deactivateVoiceCapture();
   }, [deactivateVoiceCapture, step]);
 

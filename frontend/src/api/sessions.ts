@@ -148,12 +148,14 @@ export type TrainingSignal = {
   evidence: string;
   rule: string;
   reference_load_kg: number | null;
+  confidence?: number; // los analisis guardados antes no la traen
 };
 
 /**
  * Lo que cabe esperar si el atleta sostiene lo que viene haciendo. Sale de
  * extrapolar su propia tendencia, no de un modelo poblacional, y es condicional
- * a la adherencia observada. Siempre con intervalo.
+ * a la adherencia observada. Siempre con intervalo y confianza; los analisis
+ * guardados antes de `theil_sen_own_history_v2` no traen confianza.
  */
 export type Projection = {
   scope: string; // "global" o el nombre del ejercicio
@@ -167,6 +169,8 @@ export type Projection = {
   high_change_pct: number | null;
   adherence: number | null;
   basis_sessions: number;
+  confidence?: number;
+  capped?: boolean;
   method: string;
 };
 

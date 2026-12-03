@@ -50,7 +50,7 @@ from app.db.models import (
     StepCount,
     TrainingSession,
 )
-from app.db.models_auth import User, UserSettings
+from app.db.models_auth import PasswordResetToken, User, UserSettings
 from app.db.models_coach import CoachBilling, CoachBillingStatus, CoachProfile
 from app.main import create_app
 
@@ -282,6 +282,11 @@ def _seed(
                     weight_kg=70.0,
                 ),
                 CoachProfile(coach_user_id=coach.id, invite_code=uuid.uuid4().hex[:12]),
+                PasswordResetToken(
+                    token_hash=uuid.uuid4().hex * 2,
+                    user_id=coach.id,
+                    expires_at=datetime(2026, 10, 5, tzinfo=UTC),
+                ),
             ]
         )
         db.flush()

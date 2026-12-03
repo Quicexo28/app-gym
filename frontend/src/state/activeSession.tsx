@@ -6,6 +6,7 @@ import { cancelRestNotification, scheduleRestNotification } from "../lib/restNot
 import { endSessionLiveActivity, syncSessionLiveActivity } from "../lib/sessionLiveActivity";
 import type { SessionLiveActivityState } from "../lib/sessionLiveActivity";
 import { loadJSON, removeKey, saveJSON } from "../lib/storage";
+import { useAuth } from "./auth";
 
 export type ActiveSessionStep = "pick_routine" | "capture_session";
 
@@ -297,7 +298,16 @@ function buildLiveActivityState(draft: ActiveSessionDraft | null): SessionLiveAc
 }
 
 export function ActiveSessionProvider({ children }: { children: ReactNode }) {
+  const accountId = useAuth().user?.id ?? "";
   const [draft, setDraft] = useState<ActiveSessionDraft | null>(() => readStoredDraft());
+  const [draftAccountId, setDraftAccountId] = useState(accountId);
+
+  // Al salir o entrar con otra cuenta, el borrador en memoria es de la cuenta anterior: se
+  // cambia por el guardado de la nueva (el de la anterior sigue guardado para cuando vuelva).
+  if (draftAccountId !== accountId) {
+    setDraftAccountId(accountId);
+    setDraft(readStoredDraft());
+  }
 
   useEffect(() => {
     writeStoredDraft(draft);

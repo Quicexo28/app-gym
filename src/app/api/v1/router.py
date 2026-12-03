@@ -16,6 +16,7 @@ from app.api.v1.endpoints.diet import router as diet_router
 from app.api.v1.endpoints.exercises_catalog import router as exercises_catalog_router
 from app.api.v1.endpoints.me import router as me_router
 from app.api.v1.endpoints.meta import router as meta_router
+from app.api.v1.endpoints.password_reset import router as password_reset_router
 from app.api.v1.endpoints.planning import router as planning_router
 from app.api.v1.endpoints.profile import router as profile_router
 from app.api.v1.endpoints.progress import router as progress_router
@@ -32,6 +33,7 @@ api_router = APIRouter()
 
 api_router.include_router(meta_router)
 api_router.include_router(auth_router)
+api_router.include_router(password_reset_router)
 api_router.include_router(me_router)
 api_router.include_router(athletes_router)
 api_router.include_router(body_metrics_router)

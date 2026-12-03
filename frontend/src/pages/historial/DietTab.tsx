@@ -15,6 +15,12 @@ import { errorMessage } from "../../lib/errors";
 
 export default function DietTab() {
   const [athleteId] = useAthleteId();
+  // Al cambiar de sujeto se remonta: "Eliminar día" no debe ofrecerse sobre días del anterior.
+  return <DietTabScreen key={athleteId} />;
+}
+
+function DietTabScreen() {
+  const [athleteId] = useAthleteId();
   const todayKey = dayKey(new Date());
 
   const [view, setView] = useState<MonthView>(() => monthOf(new Date()));

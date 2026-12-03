@@ -1,10 +1,10 @@
 import { ApiError, ingestSessions } from "../api";
-import { loadJSON, saveJSON, uid } from "./storage";
+import { loadJSON, saveJSON, storageAccount, uid } from "./storage";
 
 /**
  * Cola local de sesiones pendientes de subir (soporte offline).
  * El backend deduplica por (athlete_id, start_time), así que reintentar
- * el mismo payload es seguro.
+ * el mismo payload es seguro. La cola es de la cuenta activa (ver `storage.ts`).
  */
 
 export type OutboxEntry = {
@@ -16,7 +16,6 @@ export type OutboxEntry = {
 };
 
 const KEY = "coach_ai_session_outbox_v1";
-const MAX_ATTEMPTS = 20;
 
 export const OUTBOX_CHANGED_EVENT = "coach-ai:session-outbox-changed";
 
@@ -31,16 +30,18 @@ function readOutbox(): OutboxEntry[] {
   );
 }
 
-function writeOutbox(entries: OutboxEntry[]): void {
-  saveJSON(KEY, entries);
+function writeOutbox(entries: OutboxEntry[]): boolean {
+  if (!saveJSON(KEY, entries)) return false;
   window.dispatchEvent(new CustomEvent(OUTBOX_CHANGED_EVENT));
+  return true;
 }
 
 export function outboxCount(): number {
   return readOutbox().length;
 }
 
-export function enqueueSessionUpload(payload: unknown): void {
+/** Encola una sesión. Devuelve false si no se pudo guardar (almacenamiento lleno). */
+export function enqueueSessionUpload(payload: unknown): boolean {
   const entries = readOutbox();
   entries.push({
     id: uid("outbox"),
@@ -48,7 +49,7 @@ export function enqueueSessionUpload(payload: unknown): void {
     created_at_ms: Date.now(),
     attempts: 0,
   });
-  writeOutbox(entries);
+  return writeOutbox(entries);
 }
 
 /** true si el error es de red (sin respuesta del servidor) y conviene reintentar luego. */
@@ -58,13 +59,20 @@ export function isNetworkError(error: unknown): boolean {
 }
 
 /**
- * Intenta subir todo lo pendiente. Se detiene al primer fallo de red
- * (sin conexión: no tiene sentido seguir). Errores del servidor (4xx/5xx)
- * incrementan attempts y no bloquean el resto de la cola.
+ * Intenta subir todo lo pendiente. Nunca borra una sesión que no subió: es un entreno real.
+ * - Sin red o token rechazado (401): se detiene y conserva esta y las siguientes sin gastar
+ *   intentos; se reintenta al reconectar o al volver a entrar.
+ * - Sin permiso (403): el backend lo comprueba por atleta. Conserva esa sesión sin gastar
+ *   intentos y sigue con el resto; parar aquí bloquearía para siempre las sesiones propias.
+ * - Otro rechazo del servidor (4xx/5xx): suma un intento, la conserva y sigue con el resto.
+ *   El aviso "N por subir" de la barra superior sigue a la vista mientras quede alguna.
+ * - Si la cuenta cambia a mitad (salir, o un 401 que cierra la sesión), no escribe nada: lo ya
+ *   subido se vuelve a enviar después sin duplicarse.
  */
 export async function flushSessionOutbox(): Promise<{ uploaded: number; remaining: number }> {
   if (flushing) return { uploaded: 0, remaining: outboxCount() };
   flushing = true;
+  const owner = storageAccount();
   let uploaded = 0;
 
   try {
@@ -73,27 +81,22 @@ export async function flushSessionOutbox(): Promise<{ uploaded: number; remainin
 
     const keep: OutboxEntry[] = [];
     for (const [index, entry] of entries.entries()) {
+      if (storageAccount() !== owner) return { uploaded, remaining: entries.length - uploaded };
       try {
         await ingestSessions(entry.payload);
         uploaded += 1;
       } catch (error: unknown) {
-        if (isNetworkError(error)) {
-          // Sin red: conservar esta y todas las siguientes tal cual.
+        if (isNetworkError(error) || (error instanceof ApiError && error.status === 401)) {
           keep.push(entry, ...entries.slice(index + 1));
           break;
         }
-        const attempts = entry.attempts + 1;
-        if (attempts < MAX_ATTEMPTS) {
-          keep.push({
-            ...entry,
-            attempts,
-            last_error: error instanceof Error ? error.message : String(error),
-          });
-        } else {
-          console.error("Sesión descartada del outbox tras demasiados intentos", entry, error);
-        }
+        const lastError = error instanceof Error ? error.message : String(error);
+        const forbidden = error instanceof ApiError && error.status === 403;
+        keep.push({ ...entry, attempts: forbidden ? entry.attempts : entry.attempts + 1, last_error: lastError });
       }
     }
+
+    if (storageAccount() !== owner) return { uploaded, remaining: entries.length - uploaded };
 
     // Releer por si se encoló algo durante el flush.
     const fresh = readOutbox();

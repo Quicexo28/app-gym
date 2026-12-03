@@ -111,6 +111,24 @@ export default function Planning() {
   const [assignmentMetrics, setAssignmentMetrics] = useState<PlanningAssignmentMetrics | null>(null);
   const [loadingAssignments, setLoadingAssignments] = useState(false);
 
+  // Al cambiar de atleta se vacia lo del anterior. No se remonta la pantalla: se perderian los borradores.
+  const [shownAthleteId, setShownAthleteId] = useState(athleteId);
+  if (shownAthleteId !== athleteId) {
+    setShownAthleteId(athleteId);
+    setAssignmentAthleteId(athleteId);
+    setAssignments([]);
+    setOverview(null);
+    setLoadingAssignments(false);
+    setSelectedAssignmentId("");
+    setAssignmentDetail(null);
+    setAssignmentMetrics(null);
+  }
+  // Para descartar respuestas que llegan cuando ya se esta viendo a otro atleta.
+  const athleteIdRef = useRef(athleteId);
+  useEffect(() => {
+    athleteIdRef.current = athleteId;
+  }, [athleteId]);
+
   const routines = useMemo<RoutineTemplate[]>(() => loadRoutines(athleteId), [athleteId]);
   const routineMap = useMemo(() => new Map(routines.map((routine) => [routine.id, routine])), [routines]);
   const microTemplateMap = useMemo(
@@ -176,6 +194,7 @@ export default function Planning() {
   }, []);
 
   const refreshAssignments = useCallback(async (targetAthleteId: string) => {
+    if (targetAthleteId !== athleteIdRef.current) return;
     if (!targetAthleteId) {
       setAssignments([]);
       setOverview(null);
@@ -187,12 +206,13 @@ export default function Planning() {
         listPlanningAssignments({ athlete_id: targetAthleteId }),
         getPlanningAthleteOverview(targetAthleteId),
       ]);
+      if (targetAthleteId !== athleteIdRef.current) return;
       setAssignments(items);
       setOverview(dataOverview);
     } catch (cause: unknown) {
-      setTemplatesError(errorMessage(cause));
+      if (targetAthleteId === athleteIdRef.current) setTemplatesError(errorMessage(cause));
     } finally {
-      setLoadingAssignments(false);
+      if (targetAthleteId === athleteIdRef.current) setLoadingAssignments(false);
     }
   }, []);
 
@@ -207,6 +227,7 @@ export default function Planning() {
         getPlanningAssignment(assignmentId),
         getPlanningAssignmentMetrics(assignmentId),
       ]);
+      if (detail.athlete_id !== athleteIdRef.current) return;
       setAssignmentDetail(detail);
       setAssignmentMetrics(metrics);
     } catch (cause: unknown) {
@@ -217,40 +238,20 @@ export default function Planning() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga desde la API; el indicador de carga se activa al iniciar la petición.
     void refreshTemplates();
   }, [refreshTemplates]);
 
-  useEffect(() => {
-    if (assignmentAthleteId) return;
-    if (athleteId) setAssignmentAthleteId(athleteId);
-  }, [athleteId, assignmentAthleteId]);
+  // Ajustes de estado derivado durante el render (no en efectos).
+  if (!assignmentAthleteId && athleteId) setAssignmentAthleteId(athleteId);
+  if (selectedMicroSlot > microBuilder.duration) setSelectedMicroSlot(microBuilder.duration);
+  if (selectedMesoSlot > mesoBuilder.duration) setSelectedMesoSlot(mesoBuilder.duration);
+  if (selectedMacroSlot > macroBuilder.duration) setSelectedMacroSlot(macroBuilder.duration);
 
-  useEffect(() => {
-    if (!athleteId) return;
-    void refreshAssignments(athleteId);
-  }, [athleteId, refreshAssignments]);
-
-  useEffect(() => {
-    if (!selectedAssignmentId) return;
-    void loadAssignmentDetail(selectedAssignmentId);
-  }, [selectedAssignmentId, loadAssignmentDetail]);
-
-  useEffect(() => {
-    if (selectedMicroSlot <= microBuilder.duration) return;
-    setSelectedMicroSlot(microBuilder.duration);
-  }, [selectedMicroSlot, microBuilder.duration]);
-
-  useEffect(() => {
-    if (selectedMesoSlot <= mesoBuilder.duration) return;
-    setSelectedMesoSlot(mesoBuilder.duration);
-  }, [selectedMesoSlot, mesoBuilder.duration]);
-
-  useEffect(() => {
-    if (selectedMacroSlot <= macroBuilder.duration) return;
-    setSelectedMacroSlot(macroBuilder.duration);
-  }, [selectedMacroSlot, macroBuilder.duration]);
-
-  useEffect(() => {
+  // Quita del microciclo las rutinas que ya no existen cuando cambia la lista de rutinas.
+  const [checkedRoutineMap, setCheckedRoutineMap] = useState<typeof routineMap | null>(null);
+  if (checkedRoutineMap !== routineMap) {
+    setCheckedRoutineMap(routineMap);
     setMicroBuilder((current) => {
       let changed = false;
       const nextSlots = current.slots.map((slot) => {
@@ -261,7 +262,19 @@ export default function Planning() {
       if (!changed) return current;
       return { ...current, slots: nextSlots };
     });
-  }, [routineMap]);
+  }
+
+  useEffect(() => {
+    if (!athleteId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga desde la API al cambiar de atleta; el indicador de carga se activa al iniciar la petición.
+    void refreshAssignments(athleteId);
+  }, [athleteId, refreshAssignments]);
+
+  useEffect(() => {
+    if (!selectedAssignmentId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- falso positivo: con id no vacío, loadAssignmentDetail solo hace setState después del await.
+    void loadAssignmentDetail(selectedAssignmentId);
+  }, [selectedAssignmentId, loadAssignmentDetail]);
 
   function applyObjectivePresetToLink(level: "meso" | "macro", presetId: string) {
     const setter = level === "meso" ? setMesoBuilder : setMacroBuilder;
@@ -500,7 +513,7 @@ export default function Planning() {
         timezone: timezone || "UTC",
       });
       setFeedback("Asignación creada.");
-      await refreshAssignments(assignmentAthleteId);
+      await refreshAssignments(athleteIdRef.current);
     } catch (cause: unknown) {
       setTemplatesError(errorMessage(cause));
     }

@@ -339,6 +339,13 @@ export function useMicronutrientRegistry(): {
 
 const NO_ENTRIES: MealEntry[] = [];
 
+export type DayEntries = { athleteId: string; day: string; items: MealEntry[] };
+
+/** Registros de `loaded` solo si son de ese atleta y día: durante una recarga aún puede ser la carga anterior. */
+export function entriesLoadedFor(loaded: DayEntries | undefined, athleteId: string, day: string): MealEntry[] {
+  return loaded?.athleteId === athleteId && loaded.day === day ? loaded.items : NO_ENTRIES;
+}
+
 export type DietTodayState = {
   targets: NutritionTarget | null;
   entries: MealEntry[];

@@ -39,9 +39,9 @@ export default defineConfig(({ mode }) => ({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,woff2,glb}"],
-        // el chunk del reconocedor de voz pesa ~5.8MB; hay que precachearlo
-        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        // voz (~5.8MB) y 3D no se precachean: se bajan al usarlos y quedan en cache (abajo)
+        globIgnores: ["assets/{offlineRecognizer,three.module,GLTFLoader}-*.js"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//, /^\/docs/, /^\/redoc/],
         runtimeCaching: [
@@ -51,11 +51,28 @@ export default defineConfig(({ mode }) => ({
               url.pathname.startsWith("/api/") && request.method === "GET",
             handler: "NetworkFirst",
             options: {
+              // va por URL, no por cuenta: state/auth.tsx la borra al cambiar de cuenta
               cacheName: "api-get",
               networkTimeoutSeconds: 5,
               expiration: { maxEntries: 200, maxAgeSeconds: 7 * 24 * 3600 },
               cacheableResponse: { statuses: [200] },
             },
+          },
+          {
+            // motor de voz y three.js: el nombre lleva hash, cache primero
+            urlPattern: ({ url }) => /^\/assets\/(offlineRecognizer|three\.module|GLTFLoader)-/.test(url.pathname),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "on-demand-code",
+              expiration: { maxEntries: 8 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            // maniqui 3D: sin hash en el nombre, se refresca en segundo plano
+            urlPattern: ({ url }) => url.pathname.startsWith("/body/"),
+            handler: "StaleWhileRevalidate",
+            options: { cacheName: "body-model", cacheableResponse: { statuses: [200] } },
           },
           {
             // modelo de voz Vosk (~40MB): cache primero, se descarga una vez

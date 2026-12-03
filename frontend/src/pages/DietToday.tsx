@@ -23,6 +23,7 @@ import { addDays, dayKey, formatDayLong, parseDayKey, relativeDayLabel } from ".
 import { foodEmoji } from "../lib/nutrition/foodEmoji";
 import {
   consumedAtForDay,
+  entriesLoadedFor,
   mealEntryToCreatePayload,
   mealLabelsFromTargets,
   mealSlotsForDay,
@@ -134,9 +135,12 @@ export default function DietToday() {
   const selectedDate = useMemo(() => parseDayKey(selectedKey), [selectedKey]);
   const previousKey = useMemo(() => dayKey(addDays(selectedDate, -1)), [selectedDate]);
   // Atajos de registro: si fallan, simplemente no se ofrecen.
-  const { data: previousDay } = useAsyncLoad(() => getDietEntries(athleteId, previousKey), [athleteId, previousKey], {
-    skip: !athleteId,
-  });
+  const { data: previousDay } = useAsyncLoad(
+    async () => ({ athleteId, day: previousKey, items: (await getDietEntries(athleteId, previousKey)).items }),
+    [athleteId, previousKey],
+    { skip: !athleteId },
+  );
+  const previousEntries = entriesLoadedFor(previousDay, athleteId, previousKey);
   const { data: presetsData, reload: reloadPresets } = useAsyncLoad(() => getDietPresets(), []);
   const relativeLabel = relativeDayLabel(selectedKey, todayK);
 
@@ -517,7 +521,7 @@ export default function DietToday() {
                       slotLabel={slot.label}
                       consumedAt={consumedAtForDay(selectedKey)}
                       entries={slotEntries}
-                      yesterday={(previousDay?.items ?? []).filter((entry) => entry.meal_slot === slot.key)}
+                      yesterday={previousEntries.filter((entry) => entry.meal_slot === slot.key)}
                       presets={presetsData ?? []}
                       onLogged={refresh}
                       onSaved={reloadPresets}

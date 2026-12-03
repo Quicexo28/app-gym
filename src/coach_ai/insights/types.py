@@ -73,6 +73,7 @@ class TrainingSignal:
     evidence: str
     rule: str
     reference_load_kg: float | None
+    confidence: float  # 0..1: cuanta evidencia hay detras, no probabilidad de acierto
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,7 +83,9 @@ class Projection:
     Sale de extrapolar **su propia** tendencia (Theil-Sen sobre el 1RM estimado),
     no de un modelo poblacional: ese se midio y no supera baselines triviales.
     Es condicional a la adherencia observada (`adherence`) y siempre viaja con
-    intervalo: la variabilidad entre bloques es alta y esconderla seria mentir.
+    intervalo y confianza (0..1): la variabilidad entre bloques es alta y
+    esconderla seria mentir. `capped` avisa de que la ganancia se recorto al tope (en el
+    global, la de al menos un ejercicio).
     """
 
     scope: str  # "global" o el nombre del ejercicio
@@ -94,9 +97,11 @@ class Projection:
     expected_change_pct: float
     adherence: float | None
     basis_sessions: int
+    confidence: float
     method: str
     low_change_pct: float | None = None
     high_change_pct: float | None = None
+    capped: bool = False
 
 
 @dataclass(frozen=True, slots=True)

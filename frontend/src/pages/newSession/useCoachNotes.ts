@@ -11,11 +11,13 @@ export function useCoachNotes(athleteId: string, routineId: string) {
   const [coachNotesByExercise, setCoachNotesByExercise] = useState<Record<string, CoachNote[]>>({});
   const [expandedNoteExercise, setExpandedNoteExercise] = useState<number | null>(null);
 
+  // Sin atleta o rutina no hay notas: se vacían durante el render.
+  if ((!athleteId || !routineId) && Object.keys(coachNotesByExercise).length > 0) {
+    setCoachNotesByExercise({});
+  }
+
   useEffect(() => {
-    if (!athleteId || !routineId) {
-      setCoachNotesByExercise({});
-      return;
-    }
+    if (!athleteId || !routineId) return;
     let cancelled = false;
     listCoachNotes({ athlete_id: athleteId, routine_id: routineId })
       .then((notes) => {

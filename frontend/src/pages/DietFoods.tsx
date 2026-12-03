@@ -114,7 +114,7 @@ export default function DietFoods() {
   const [foodError, setFoodError] = useState("");
 
   const [presets, setPresets] = useState<MealPreset[]>([]);
-  const [presetsLoading, setPresetsLoading] = useState(false);
+  const [presetsLoading, setPresetsLoading] = useState(true);
   const [presetsError, setPresetsError] = useState("");
   const [presetBusyId, setPresetBusyId] = useState<string | null>(null);
   const [presetMsg, setPresetMsg] = useState("");
@@ -129,6 +129,7 @@ export default function DietFoods() {
     const term = query.trim();
     const filtersActive = term !== "" || hasActiveFilters;
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- la búsqueda con debounce marca "buscando" al cambiar los filtros, antes de la petición.
     setSearching(true);
     setSearchError("");
     // Sin termino ni filtros se lista el catálogo del scope (para poder
@@ -174,17 +175,11 @@ export default function DietFoods() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, scope, category, macroRanges]);
 
-  function loadPresets() {
-    setPresetsLoading(true);
-    setPresetsError("");
+  useEffect(() => {
     getDietPresets()
       .then(setPresets)
       .catch((cause: unknown) => setPresetsError(errorMessage(cause)))
       .finally(() => setPresetsLoading(false));
-  }
-
-  useEffect(() => {
-    loadPresets();
   }, []);
 
   async function removeFood(food: FoodProduct) {

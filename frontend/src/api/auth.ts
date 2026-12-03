@@ -96,6 +96,26 @@ export function deleteMyAccount(confirm: string): Promise<{ ok: boolean }> {
   });
 }
 
+// "Recuperar contraseña": el servidor la apaga si no tiene correo (SMTP) configurado.
+export function getPasswordResetStatus(): Promise<{ enabled: boolean }> {
+  return http("/api/v1/auth/password-reset");
+}
+
+// La respuesta es la misma exista o no la cuenta.
+export function requestPasswordReset(email: string): Promise<{ ok: boolean }> {
+  return http("/api/v1/auth/password-reset/request", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function confirmPasswordReset(token: string, newPassword: string): Promise<{ ok: boolean }> {
+  return http("/api/v1/auth/password-reset/confirm", {
+    method: "POST",
+    body: JSON.stringify({ token, new_password: newPassword }),
+  });
+}
+
 export function adminSwitchPlan(payload: {
   email: string;
   plan: BackendPlan;

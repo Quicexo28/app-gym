@@ -491,3 +491,14 @@
 .weightCard .sparkline {
   margin-top: 10px;
 }
+
+.planDetails summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.planDetails ul {
+  margin: 0;
+  padding-left: 18px;
+}

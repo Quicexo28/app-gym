@@ -38,7 +38,11 @@
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Alzo usa la cámara para escanear códigos de barras y fotografiar etiquetas nutricionales.</string>
+	<string>Alzo usa la cámara para escanear códigos de barras y el QR de invitación de un coach, y fotografiar etiquetas nutricionales.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Alzo lee tus pasos diarios de Salud para mostrarlos en tu registro y, si tienes coach, compartirlos con él.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Alzo no escribe ningún dato en Salud.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Alzo usa el micrófono para registrar series por voz. El audio se procesa en el dispositivo.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

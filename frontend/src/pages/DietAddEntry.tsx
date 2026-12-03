@@ -4,7 +4,6 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   ApiError,
   createDietEntry,
-  createDietFood,
   getDietFoodByBarcode,
   uploadDietFoodPhoto,
   type FoodProduct,
@@ -26,7 +25,8 @@ import { classifyBarcodeLookup, nextCaptureStep, PHOTO_FORM_MACRO_KEYS } from ".
 import type { FoodCategoryGroup } from "../lib/nutrition/foodCategories";
 import { defaultQuantityFor, errorMessage, type CaptureMode, type ScanStatus } from "../lib/nutrition/addEntryForm";
 import { baseUnitLabel, toBaseQuantity, type QuantityUnitKey } from "../lib/nutrition/units";
-import { enqueueMealEntry } from "../lib/nutrition/mealOutbox";
+import { createMealRefKeeper, enqueueMealEntry } from "../lib/nutrition/mealOutbox";
+import { ensurePhotoFood } from "../lib/nutrition/photoFoodSave";
 import { isNetworkError } from "../lib/sessionOutbox";
 import { useAthleteId } from "../state/athlete";
 import FoodBrowser from "./dietAddEntry/FoodBrowser";
@@ -78,6 +78,7 @@ export default function DietAddEntry() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
+  const [withMealRef] = useState(createMealRefKeeper);
 
   // --- Escaneo de código de barras ---
   const [scanCapability, setScanCapability] = useState<BarcodeCapability | null>(null);
@@ -285,7 +286,7 @@ export default function DietAddEntry() {
         payload[key] = parseOptionalNumber(photo.photoMacros[key].text);
       }
 
-      const food = await createDietFood(payload);
+      const food = await ensurePhotoFood(photo.foodAttemptRef.current, payload);
 
       if (photo.frontPhoto) {
         await uploadDietFoodPhoto(food.id, "front", photo.frontPhoto.blob);
@@ -294,15 +295,17 @@ export default function DietAddEntry() {
         await uploadDietFoodPhoto(food.id, "nutrition", photo.nutritionPhoto.blob);
       }
 
-      await createDietEntry({
-        athlete_id: athleteId,
-        consumed_at: consumedAtForDay(targetDayKey),
-        meal_slot: mealSlot,
-        food_product_id: food.id,
-        quantity_value: qty,
-        quantity_unit: photo.photoQuantityUnit,
-        notes: notes.trim() || null,
-      });
+      await createDietEntry(
+        withMealRef({
+          athlete_id: athleteId,
+          consumed_at: consumedAtForDay(targetDayKey),
+          meal_slot: mealSlot,
+          food_product_id: food.id,
+          quantity_value: qty,
+          quantity_unit: photo.photoQuantityUnit,
+          notes: notes.trim() || null,
+        }),
+      );
 
       setMsg("Alimento y comida registrados.");
       setTimeout(() => nav(`/diet?day=${targetDayKey}`), NAV_DELAY_MS);
@@ -323,8 +326,8 @@ export default function DietAddEntry() {
     setError("");
     setMsg("");
 
-    // Se arma antes del try para poder encolarlo tal cual si el POST falla
-    // por red (el client_ref lo agrega el outbox al encolar, no aquí).
+    // Se declara antes del try para poder encolarlo tal cual (con su client_ref)
+    // si el POST falla por red.
     let payload: MealEntryCreatePayload | null = null;
 
     try {
@@ -365,13 +368,14 @@ export default function DietAddEntry() {
         };
       }
 
+      payload = withMealRef(payload);
       await createDietEntry(payload);
       setMsg("Comida registrada.");
       setTimeout(() => nav(`/diet?day=${targetDayKey}`), NAV_DELAY_MS);
     } catch (cause: unknown) {
       if (payload && isNetworkError(cause)) {
         // Puede que el servidor ya haya comiteado antes del timeout; el
-        // client_ref generado al encolar evita que un reintento la duplique.
+        // client_ref del primer envío evita que un reintento la duplique.
         enqueueMealEntry(payload);
         setMsg("Sin conexión: la comida quedo guardada y se subira sola al reconectar.");
         setTimeout(() => nav(`/diet?day=${targetDayKey}`), NAV_DELAY_MS);

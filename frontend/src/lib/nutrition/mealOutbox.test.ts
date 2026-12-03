@@ -27,6 +27,9 @@ vi.mock("../../api", () => {
 import { ApiError } from "../../api";
 import {
   MEAL_OUTBOX_CHANGED_EVENT,
+  blockedMealCount,
+  createMealRefKeeper,
+  discardBlockedMeals,
   enqueueMealEntry,
   flushMealOutbox,
   installMealOutboxAutoFlush,
@@ -104,6 +107,53 @@ describe("enqueueMealEntry", () => {
 
     const [first, second] = readStoredEntries();
     expect(first.payload.client_ref).not.toBe(second.payload.client_ref);
+  });
+});
+
+describe("client_ref antes del primer envio", () => {
+  const meal = { athlete_id: "athlete_1", meal_slot: "cena", quantity_g: 100 };
+
+  it("reintentar la misma comida repite el ref; corregirla genera otro", () => {
+    const withRef = createMealRefKeeper();
+    const first = withRef(meal).client_ref;
+
+    expect(first).toBeTruthy();
+    expect(withRef(meal).client_ref).toBe(first);
+    expect(withRef({ ...meal, quantity_g: 120 }).client_ref).not.toBe(first);
+  });
+
+  it("al encolar se conserva el ref con el que ya se intento enviar", () => {
+    enqueueMealEntry({ ...meal, client_ref: "meal_ya_enviado" });
+
+    expect(readStoredEntries()[0].payload.client_ref).toBe("meal_ya_enviado");
+  });
+});
+
+describe("flushMealOutbox — sin permiso (403)", () => {
+  it("aparta la comida sin gastar intentos y sube las siguientes", async () => {
+    enqueueMealEntry({ athlete_id: "ajeno", meal_slot: "snack", quantity_g: 20 });
+    enqueueMealEntry({ athlete_id: "athlete_1", meal_slot: "cena", quantity_g: 90 });
+    createDietEntryMock
+      .mockRejectedValueOnce(new ApiError(403, "Athlete access denied."))
+      .mockResolvedValueOnce({ id: "entry-2" });
+
+    const result = await flushMealOutbox();
+
+    expect(result).toEqual({ uploaded: 1, remaining: 1 });
+    expect(blockedMealCount()).toBe(1);
+    const [stored] = JSON.parse(localStorageStub.getItem(OUTBOX_KEY) ?? "[]") as Array<{ attempts: number }>;
+    expect(stored.attempts).toBe(0);
+  });
+
+  it("nunca se borra sola; solo cuando el usuario la descarta", async () => {
+    enqueueMealEntry({ athlete_id: "ajeno", meal_slot: "snack", quantity_g: 20 });
+    createDietEntryMock.mockRejectedValue(new ApiError(403, "Athlete access denied."));
+    for (let i = 0; i < 25; i += 1) await flushMealOutbox();
+    expect(mealOutboxCount()).toBe(1);
+
+    discardBlockedMeals();
+
+    expect(mealOutboxCount()).toBe(0);
   });
 });
 

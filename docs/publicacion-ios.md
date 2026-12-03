@@ -17,9 +17,10 @@ Textos de la ficha: [ficha-tiendas.md](ficha-tiendas.md). Versión Android:
 | Dispositivos | ídem | `TARGETED_DEVICE_FAMILY = 1` (solo iPhone) |
 | Orientación iPhone | `ios/App/App/Info.plist` | solo vertical |
 | Cifrado | `Info.plist` | `ITSAppUsesNonExemptEncryption = false` (sin pregunta de export compliance) |
-| Permisos | `Info.plist` | cámara, micrófono, fotos (lectura y guardado) con texto de uso |
+| Permisos | `Info.plist` | cámara, micrófono, fotos (lectura y guardado) y Salud (lectura de pasos) con texto de uso |
 | Manifiesto de privacidad | `ios/App/App/PrivacyInfo.xcprivacy` | sin tracking; tipos recogidos coherentes con la tabla de abajo; `UserDefaults` con razón `CA92.1` |
 | Sign in with Apple | `ios/App/App/App.entitlements` | `com.apple.developer.applesignin` |
+| HealthKit | ídem | `com.apple.developer.healthkit` (solo lectura de pasos, plugin `capacitor-health`) |
 | Login Apple en backend | `src/app/api/v1/endpoints/auth.py` | `POST /api/v1/auth/apple`; revoca el token al borrar la cuenta si hay claves |
 | Páginas legales | `frontend/src/pages/legal/*` | `/legal/privacidad`, `/legal/terminos`, `/legal/eliminar-cuenta` |
 | Borrado de cuenta in-app | `frontend/src/pages/Preferences.tsx` | Perfil → Ajustes → Zona peligrosa → Eliminar mi cuenta |
@@ -41,6 +42,12 @@ misma prominencia (`frontend/src/pages/Login.tsx`).
 Sign in with Apple **no funciona** en builds instaladas con xtool/cuenta gratuita
 (el entitlement requiere perfil de pago). Pruébalo solo con TestFlight.
 
+**HealthKit con el `.ipa` sin firmar actual: no esperes que funcione** (sin probar en un
+iPhone). Apple permite HealthKit en cuentas gratuitas, pero xtool toma los permisos de la
+firma que ya trae el ejecutable, y el CI compila con `CODE_SIGNING_ALLOWED=NO`. El registro
+a mano sigue funcionando. Para probarlo, el CI tendría que firmar "ad hoc" el ejecutable con
+`com.apple.developer.healthkit` antes de empaquetar, o usa un build firmado.
+
 ## 1. Apple Developer (portal de cuenta)
 
 ### 1.1 App ID
@@ -48,7 +55,8 @@ Sign in with Apple **no funciona** en builds instaladas con xtool/cuenta gratuit
 Certificates, Identifiers & Profiles → Identifiers → **+** → App IDs → App:
 
 - Bundle ID **Explicit**: `com.santiagoquiceno.alzo`.
-- Capabilities: marca **Sign in with Apple** (Enable as primary App ID).
+- Capabilities: marca **Sign in with Apple** (Enable as primary App ID) y **HealthKit**
+  (sin "Clinical Health Records" ni entrega en segundo plano).
 
 ### 1.2 Key para Sign in with Apple (revocar tokens al borrar cuenta)
 
@@ -157,7 +165,7 @@ publicidad ni personalización).
 | Identificadores | ID de usuario | Sí | id de cuenta, `sub` de Google y de Apple |
 | Identificadores | ID de dispositivo | No | la app no lo recoge |
 | Salud y forma física | Salud | Sí | peso, % de grasa, bienestar (sueño, estrés), medidas |
-| Salud y forma física | Forma física | Sí | entrenamientos, series, cargas, planes, pasos registrados a mano |
+| Salud y forma física | Forma física | Sí | entrenamientos, series, cargas, planes, pasos registrados a mano o leídos de Salud |
 | Contenido del usuario | Fotos o vídeos | Sí | solo fotos de empaques/etiquetas subidas (las de progreso no salen del dispositivo) |
 | Contenido del usuario | Otro contenido del usuario | Sí | notas, comentarios, texto transcrito de voz, comidas y alimentos |
 | Contenido del usuario | Audio | No | el audio se procesa y descarta en el dispositivo |
@@ -206,7 +214,7 @@ distribución. Elige una ruta:
    `npm run build:mobile:ios`.
 2. `open ios/App/App.xcworkspace` → target App → Signing & Capabilities: Team = tu
    cuenta de pago, "Automatically manage signing" (el proyecto ya usa `CODE_SIGN_STYLE
-   = Automatic`). Confirma la capability Sign in with Apple.
+   = Automatic`). Confirma las capabilities Sign in with Apple y HealthKit.
 3. Define `GOOGLE_IOS_URL_SCHEME` en Build Settings → User-Defined (Release) con el
    esquema invertido. Sin él, `CFBundleURLSchemes` queda vacío.
 4. Destino "Any iOS Device (arm64)" → Product → Archive → Distribute App → App Store
@@ -220,7 +228,7 @@ necesarios en GitHub:
 | Secret | Contenido |
 |--------|-----------|
 | Certificado de distribución `.p12` (base64) y su contraseña | Apple Distribution, creado en el portal |
-| Perfil de aprovisionamiento App Store (base64) | para `com.santiagoquiceno.alzo` con Sign in with Apple |
+| Perfil de aprovisionamiento App Store (base64) | para `com.santiagoquiceno.alzo` con Sign in with Apple y HealthKit |
 | API key de App Store Connect | Users and Access → Integrations → App Store Connect API: Key ID, Issuer ID y `.p8` |
 
 Pasos del job: importar el certificado a un keychain temporal, instalar el perfil,
@@ -296,7 +304,7 @@ Sin compras: la app no ofrece compras dentro de la app ni suscripciones, y no en
 
 Información de salud: las proyecciones y señales son estimaciones informativas con incertidumbre explícita. La app no diagnostica, no trata y no da consejo médico (el aviso aparece en la ficha y en los términos de uso). Es para mayores de 18 años.
 
-Permisos: cámara (escanear códigos de barras y fotografiar etiquetas nutricionales), micrófono (registrar series por voz; el reconocimiento ocurre en el dispositivo y el audio no se envía) y fotos (elegir una imagen de etiqueta). Todos opcionales.
+Permisos: cámara (escanear códigos de barras y fotografiar etiquetas nutricionales), micrófono (registrar series por voz; el reconocimiento ocurre en el dispositivo y el audio no se envía), fotos (elegir una imagen de etiqueta) y Salud (HealthKit, solo lectura de pasos: pantalla Pasos > "Leer pasos del teléfono"; no se escribe nada ni se usa para publicidad). Todos opcionales. La cámara también lee el QR de invitación de un coach.
 
 Política de privacidad: https://tu-dominio/legal/privacidad. No hay anuncios ni rastreo.
 ```
@@ -316,7 +324,7 @@ hecho aquí).
 | 4.8 Login equivalente | Si hay Google, ofrecer opción con privacidad (Apple) | ✅ | Sign in with Apple en iOS, misma prominencia que Google (`Login.tsx`). |
 | 5.1.1(i) Política de privacidad | URL pública y en la app | ⚠️ | Páginas listas; falta desplegarlas en tu dominio y fijar `VITE_LEGAL_*`. |
 | 5.1.1(v) Borrado de cuenta | Borrado iniciado desde la app + revocar Apple | ⚠️ | Borrado in-app ✅. Revocación necesita `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` en el backend de producción. |
-| 5.1.1 Permisos | Textos de uso claros | ✅ | `NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, `NSPhotoLibrary*` en `Info.plist`. Están escritos sin tildes ("camara", "microfono"); funciona, pero se ven mal en español. |
+| 5.1.1 Permisos | Textos de uso claros | ✅ | `NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, `NSPhotoLibrary*`, `NSHealth*` en `Info.plist`. Están escritos sin tildes ("camara", "microfono"); funciona, pero se ven mal en español. |
 | 5.1.2 Uso y compartición de datos | Etiquetas coherentes con la política y el manifiesto | ⚠️ | Tabla de 4.3 lista; falta rellenarla en App Store Connect. |
 | 1.4.1 Información médica | Datos médicos precisos, aviso de que no sustituye a un profesional | ⚠️ | Aviso en términos y en la ficha ✅; no hay aviso visible en las pantallas de señales/proyecciones. |
 | Manifiesto de privacidad | `PrivacyInfo.xcprivacy` presente | ✅ | En `ios/App/App/`. Si añades SDKs de terceros, revisa que traigan su propio manifiesto. |

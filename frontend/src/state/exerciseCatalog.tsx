@@ -143,6 +143,7 @@ export function ExerciseCatalogProvider({ children }: { children: ReactNode }) {
   }, [authReady, isAuthenticated]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza el catálogo con la API o el almacenamiento local al cambiar la sesión.
     void refresh();
   }, [refresh]);
 
